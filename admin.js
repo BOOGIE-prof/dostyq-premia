@@ -5,6 +5,13 @@ const DEMO = !!window.DOSTYQ_DEMO;
 const SEQ = ['intro', 'nominees', 'voting', 'closed', 'winner'];
 const KINDS = { dance: ['Би', 'Танец'], video: ['Бейне', 'Видео'], scene: ['Көрініс', 'Сценка'], quiz: ['Викторина', 'Викторина'], kvn: ['КВН', 'КВН'], song: ['Ән', 'Песня'], game: ['Ойын', 'Игра'] };
 const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: a.cls + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()) }; });
+// Общий сценарий: номера и номинации вперемешку (config.js → order)
+const ORDER = (C.order || []).map(x => {
+  if (typeof x === 'number') return PROG[x - 1] ? { t: 'act', k: x - 1, ru: PROG[x - 1].ru } : null;
+  if (x === 'finale') return { t: 'end', ru: 'Финал: «С Новым годом!»' };
+  const i = NOMS.findIndex(n => n.id === x);
+  return i >= 0 && NOMS[i].nominees.length ? { t: 'nom', i, ru: NOMS[i].title.ru } : null;
+}).filter(Boolean);
 const PHASE_RU = { lobby: 'Заставка с QR', break: 'Номер / перерыв', intro: 'Объявление номинации', nominees: 'Номинанты на экране', voting: 'Идёт голосование', closed: 'Голосование закрыто', winner: 'Победитель', video: 'Видео' };
 
 let st = store.get('dostyq-state', null) || { phase: 'lobby', nom: 0, winner: 0, seq: 0, breakText: '' };
@@ -24,11 +31,11 @@ app.innerHTML = `
   <button type="button" id="mute" class="btn"></button>
 </header>
 <div class="lay">
-  <aside class="noms"><h3>Номинации</h3><ol id="nomList"></ol>
+  <aside class="noms">${ORDER.length ? '<h3>Сценарий <button type="button" class="btn sm ghost" id="restart">С начала</button></h3><p class="muted">«Дальше» идёт по этому списку. Можно нажать на любой пункт.</p><ol id="progList" class="prog"></ol>' : ''}
+    <h3>Номинации</h3><ol id="nomList"></ol>
     <h3>Общие экраны</h3>
     <button type="button" class="btn wide" data-go="lobby">Заставка с QR-кодом</button>
     <button type="button" class="btn wide" id="qrBig">QR на весь экран</button>
-    ${PROG.length ? '<h3>Программа концерта</h3><button type="button" class="btn wide gold-b" id="progNext"></button><ol id="progList" class="prog"></ol>' : ''}
     <label class="fld">Сейчас на сцене (необязательно)<input id="breakText" placeholder="Например: танец 9 «А» класса"></label>
     <button type="button" class="btn wide" data-go="break">Номер / перерыв</button>
   </aside>
@@ -79,12 +86,24 @@ function set(patch) {
 }
 function go(phase) {
   if (phase === 'winner') { const p = picks[nomId()] ?? leader().idx; picks[nomId()] = p; store.set('dostyq-picks', picks); return set({ phase, winner: p }); }
-  if (phase === 'break') return set({ phase, breakText: $('breakText').value.trim(), breakSub: '', act: -1 });
+  if (phase === 'break') return set({ phase, breakText: $('breakText').value.trim(), breakSub: '', fin: false, act: -1 });
   set({ phase });
 }
+function enter(k) {
+  const o = ORDER[k]; if (!o) return;
+  if (o.t === 'act') return set({ step: k, phase: 'break', breakText: PROG[o.k].text, breakSub: PROG[o.k].sub, fin: false, act: o.k, lastAct: Math.max(o.k, st.lastAct ?? -1) });
+  if (o.t === 'nom') return set({ step: k, nom: o.i, phase: 'intro' });
+  set({ step: k, phase: 'break', breakText: 'Жаңа жылыңызбен!', breakSub: 'С Новым годом!', fin: true, act: -1 });
+}
+const stepNow = () => st.step ?? -1;
 function next() {
   if (st.phase === 'video') return set({ ...(st.ret || { phase: 'lobby' }), video: null, ret: null });
   const i = SEQ.indexOf(st.phase);
+  if (ORDER.length) {
+    if (i >= 0 && i < SEQ.length - 1) return go(SEQ[i + 1]);
+    if (stepNow() < ORDER.length - 1) return enter(stepNow() + 1);
+    return go('lobby');
+  }
   if (i < 0) return go('intro');
   if (i < SEQ.length - 1) return go(SEQ[i + 1]);
   if (st.nom < NOMS.length - 1) return set({ phase: 'break', nom: st.nom + 1, breakText: $('breakText').value.trim(), breakSub: '', act: -1 });
@@ -93,6 +112,12 @@ function next() {
 function nextLabel() {
   if (st.phase === 'video') return 'Закончить видео';
   const i = SEQ.indexOf(st.phase), n = NOMS[st.nom].title.ru;
+  if (ORDER.length) {
+    if (i >= 0 && i < SEQ.length - 1) return ['', 'Показать номинантов', 'Открыть голосование', 'Закрыть голосование', 'Объявить победителя'][i + 1];
+    const o = ORDER[stepNow() + 1];
+    if (!o) return 'Финальная заставка с QR';
+    return o.t === 'act' ? `Дальше: номер ${o.k + 1} — ${PROG[o.k].ru}` : o.t === 'nom' ? `Дальше: номинация «${o.ru}»` : 'Дальше: финал «С Новым годом!»';
+  }
   if (i < 0) return `Объявить: «${n}»`;
   if (i < SEQ.length - 1) return ['', 'Показать номинантов', 'Открыть голосование', 'Закрыть голосование', 'Объявить победителя'][i + 1];
   return st.nom < NOMS.length - 1 ? `Дальше: номер, потом «${NOMS[st.nom + 1].title.ru}»` : 'Финальная заставка';
@@ -112,10 +137,10 @@ function draw() {
   const i = SEQ.indexOf(st.phase);
   $('steps').innerHTML = SEQ.map((p, k) => `<button type="button" class="step${p === st.phase ? ' on' : ''}${i > k ? ' done' : ''}" data-go="${p}"><span>${k + 1}</span>${['Объявить', 'Номинанты', 'Открыть голосование', 'Закрыть', 'Победитель'][k]}</button>`).join('');
   $('now').innerHTML = `<b>На экране:</b> ${PHASE_RU[st.phase]}${SEQ.includes(st.phase) ? ` · «${esc(NOMS[st.nom].title.ru)}»` : ''}`;
-  if (PROG.length) {
-    const cur = st.phase === 'break' ? st.act ?? -1 : -1, nx = Math.min((st.lastAct ?? -1) + 1, PROG.length - 1);
-    $('progList').innerHTML = PROG.map((a, k) => `<li><button type="button" data-act="${k}" class="${k === cur ? 'on' : ''}${k <= (st.lastAct ?? -1) && k !== cur ? ' done' : ''}"><span class="n">${k + 1}</span>${esc(a.ru)}</button></li>`).join('');
-    $('progNext').innerHTML = (st.lastAct ?? -1) >= PROG.length - 1 ? 'Все номера показаны' : `▶ На сцену: ${esc(PROG[nx].ru)}`;
+  if (ORDER.length) {
+    const cur = stepNow();
+    $('progList').innerHTML = ORDER.map((o, k) => `<li><button type="button" data-step="${k}" class="${o.t}${k === cur ? ' on' : ''}${k < cur ? ' done' : ''}"><span class="n">${k + 1}</span>${o.t === 'act' ? '🎭 ' : o.t === 'nom' ? '🏆 ' : '✨ '}${esc(o.ru)}</button></li>`).join('');
+    const L = $('progList'), on = L.querySelector('.on'); if (on) L.scrollTop = on.offsetTop - L.offsetTop - L.clientHeight / 2 + on.offsetHeight / 2;
   }
   $('next').innerHTML = `${esc(nextLabel())} <kbd>Пробел</kbd>`;
   $('mute').textContent = Sfx.muted ? 'Звук: выкл' : 'Звук: вкл';
@@ -180,9 +205,9 @@ bus.on(m => {
 app.addEventListener('click', e => {
   const b = e.target.closest('button,input[type=radio]'); if (!b) return;
   if (b.dataset.go) go(b.dataset.go);
-  else if (b.dataset.act) { const k = +b.dataset.act; set({ phase: 'break', breakText: PROG[k].text, breakSub: PROG[k].sub, act: k, lastAct: Math.max(k, st.lastAct ?? -1) }); }
-  else if (b.id === 'progNext') { const k = (st.lastAct ?? -1) + 1; if (k < PROG.length) set({ phase: 'break', breakText: PROG[k].text, breakSub: PROG[k].sub, act: k, lastAct: k }); }
-  else if (b.dataset.nom) { const i = +b.dataset.nom; if (i !== st.nom) set({ nom: i, phase: SEQ.includes(st.phase) ? 'break' : st.phase }); }
+  else if (b.dataset.step) enter(+b.dataset.step);
+  else if (b.id === 'restart') { if (confirm('Начать сценарий с начала? Голоса не удалятся.')) set({ step: -1, phase: 'lobby', lastAct: -1, act: -1 }); }
+  else if (b.dataset.nom) { const i = +b.dataset.nom; if (i !== st.nom) { const k = ORDER.findIndex(o => o.t === 'nom' && o.i === i); set({ nom: i, phase: SEQ.includes(st.phase) ? 'break' : st.phase, ...(k >= 0 ? { step: k - 1 } : {}) }); } }
   else if (b.dataset.sfx) { Sfx.init(); if (DEMO) prev.sfx(b.dataset.sfx); else bus.send({ t: 'sfx', name: b.dataset.sfx }); }
   else if (b.dataset.vid) set({ phase: 'video', video: { src: b.dataset.vid, label: b.dataset.lab }, ret: st.phase === 'video' ? st.ret : { phase: st.phase, nom: st.nom, winner: st.winner } });
   else if (b.id === 'stopVid' || b.id === 'next') next();

@@ -202,7 +202,7 @@ function Screen(host, opts = {}) {
     const n = NOMS[s.nom] || NOMS[0];
     if (s.phase === 'lobby') return `<div class="v lobby">${TRO()}<div class="logo" data-t="DOSTYQ">DOSTYQ</div><div class="rule"><span></span><b>ПРЕМИЯСЫ</b><span></span></div></div>`;
     if (s.phase === 'break') return `<div class="v brk"><div class="logo" data-t="DOSTYQ">DOSTYQ</div><div class="rule"><span></span><b>ПРЕМИЯСЫ</b><span></span></div>
-      ${s.breakText ? `<div class="now">Сахнада · Сейчас на сцене</div><div class="act">${esc(s.breakText)}</div>${s.breakSub ? `<div class="actk">${esc(s.breakSub)}</div>` : ''}` : ''}</div>`;
+      ${s.breakText ? `${s.fin ? '' : '<div class="now">Сахнада · Сейчас на сцене</div>'}<div class="act">${esc(s.breakText)}</div>${s.breakSub ? `<div class="actk">${esc(s.breakSub)}</div>` : ''}` : ''}</div>`;
     if (s.phase === 'intro') return `<div class="v intro">${TRO('big')}${head(n)}${n.sub ? `<p class="sub">${esc(n.sub.kz)} · ${esc(n.sub.ru)}</p>` : ''}</div>`;
     if (CARDS.includes(s.phase) && !n.nominees.length) return `<div class="v intro">${TRO('big')}${head(n)}<p class="sub">Номинанттар жақында · Номинанты скоро</p></div>`;
     if (CARDS.includes(s.phase)) { const k = n.nominees.length; return `<div class="v cards${k > 4 ? ' many' : ''}"><div class="hd">${head(n)}</div>
@@ -241,7 +241,7 @@ function Screen(host, opts = {}) {
     if (p.phase === 'video' && s.phase !== 'video') { vid.pause(); vid.removeAttribute('src'); vid.load(); }
     if (s.phase === 'video') { st.dataset.phase = 'video'; playVideo(s); if (snd()) Sfx.stopRoll(); return; }
     if (p.phase === 'closed' && s.phase !== 'closed' && snd()) Sfx.stopRoll(s.phase === 'winner');
-    if (p.phase === s.phase && p.nom === s.nom && p.winner === s.winner && p.breakText === s.breakText && p.breakSub === s.breakSub) return;
+    if (p.phase === s.phase && p.nom === s.nom && p.winner === s.winner && p.breakText === s.breakText && p.breakSub === s.breakSub && p.fin === s.fin) return;
     const same = CARDS.includes(s.phase) && CARDS.includes(p.phase) && p.nom === s.nom;
     if (same) {
       st.dataset.phase = s.phase;

@@ -63,3 +63,5 @@ kbd{font:600 11px var(--sans);padding:2px 6px;border-radius:6px;border:1px solid
 .pv-b.playing::after{left:13px;top:13px;width:12px;height:12px;border:0;background:#3a0308}
 .fanp{margin-top:16px}#fans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 18px}
 .noms li small.miss{color:#ffb08f}
+
+.noms h3 .btn{float:right;margin-top:-4px}.prog{max-height:48vh;overflow:auto;position:relative}.prog button.nom{background:rgba(120,20,26,.35)}.prog button.end{border-style:dashed}
