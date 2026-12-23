@@ -173,9 +173,9 @@ function Screen(host, opts = {}) {
   host.classList.add('sc-host');
   host.innerHTML = `<div class="stage" data-phase="lobby"><canvas class="bg"></canvas><div class="content"></div>
     <button type="button" class="qr-corner" aria-label="Показать QR на весь экран"></button><canvas class="fx"></canvas>
-    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="novid"></div></div></div>`;
+    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div></div>`;
   const st = host.querySelector('.stage'), ct = st.querySelector('.content'), bg = st.querySelector('.bg'), fxc = st.querySelector('.fx');
-  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), novid = st.querySelector('.novid');
+  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
   const drawBg = glBg(bg), fx = confetti(fxc), snd = () => opts.sound && !Sfx.muted;
   let cur = null, tm = 0, glow = 0, glowT = 0;
   const QR = D.qrSvg(D.voteUrl()), URL_T = esc(D.shortUrl(D.voteUrl()));
@@ -228,6 +228,12 @@ function Screen(host, opts = {}) {
   function playVideo(s) {
     const src = s.video?.src; novid.textContent = '';
     if (!src) { novid.textContent = 'Нет видео'; return; }
+    pic.classList.toggle('on', !!s.video.img);
+    if (s.video.img) {
+      vid.pause(); vid.removeAttribute('src');
+      const im = pic.querySelector('img'); im.onerror = () => { novid.textContent = 'Фото не найдено: ' + (s.video.label || src); };
+      im.src = src; pic.querySelector('i').style.backgroundImage = `url("${src}")`; return;
+    }
     vid.onerror = () => { novid.textContent = 'Видео не найдено: ' + (s.video.label || src); };
     vid.src = src; vid.muted = !opts.sound; vid.currentTime = 0; vid.play().catch(() => {});
   }

@@ -98,6 +98,8 @@
 /* видео */
 .vid{position:absolute;inset:0;z-index:9;background:#000;display:none}
 .vid video{width:100%;height:100%;object-fit:contain}
+.vid .pic{position:absolute;inset:0;display:none;overflow:hidden}.vid .pic.on{display:block}.vid .pic.on~.novid{}.vid .pic i{position:absolute;inset:-60px;background:center/cover;filter:blur(40px) brightness(.45)}.vid .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:picIn .6s ease}@keyframes picIn{from{opacity:0;transform:scale(.96)}}
+.vid:has(.pic.on) video{display:none}
 .vid .novid{position:absolute;inset:0;display:grid;place-items:center;font:600 54px var(--serif);color:var(--gold-l);pointer-events:none}
 .stage[data-phase=video] .vid{display:block}
 .unlock{position:absolute;inset:0;z-index:20;display:grid;place-items:center;border:0;background:rgba(0,0,0,.6);cursor:pointer;font:600 28px var(--sans);color:var(--gold-l);letter-spacing:.06em}

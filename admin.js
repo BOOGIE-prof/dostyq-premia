@@ -12,7 +12,7 @@ const ORDER = (C.order || []).map(x => {
   const i = NOMS.findIndex(n => n.id === x);
   return i >= 0 && NOMS[i].nominees.length ? { t: 'nom', i, ru: NOMS[i].title.ru } : null;
 }).filter(Boolean);
-const PHASE_RU = { lobby: 'Заставка с QR', break: 'Номер / перерыв', intro: 'Объявление номинации', nominees: 'Номинанты на экране', voting: 'Идёт голосование', closed: 'Голосование закрыто', winner: 'Победитель', video: 'Видео' };
+const PHASE_RU = { lobby: 'Заставка с QR', break: 'Номер / перерыв', intro: 'Объявление номинации', nominees: 'Номинанты на экране', voting: 'Идёт голосование', closed: 'Голосование закрыто', winner: 'Победитель', video: 'Видео / фото на весь экран' };
 
 let st = store.get('dostyq-state', null) || { phase: 'lobby', nom: 0, winner: 0, seq: 0, breakText: '' };
 if (st.phase === 'video') st = { ...st, ...(st.ret || { phase: 'lobby' }) };
@@ -54,7 +54,7 @@ app.innerHTML = `
       ${DEMO ? '<button type="button" class="btn wide" id="bots">+ 25 голосов от «зала»</button>' : ''}
       <button type="button" class="btn sm ghost" id="reset">Сбросить голоса этой номинации</button>
     </div>
-    <div class="panel"><h3>Видео</h3><div id="vids"></div></div>
+    <div class="panel"><h3>Видео и фото на экран</h3><div id="vids"></div></div>
     <div class="panel"><h3>Звуки</h3><div class="sfx">
       <button type="button" class="btn" data-sfx="fanfare">Фанфары</button><button type="button" class="btn" data-sfx="bells">Бубенцы</button>
       <button type="button" class="btn" data-sfx="roll">Барабанная дробь</button><button type="button" class="btn" data-sfx="crash">Тарелка</button>
@@ -110,7 +110,7 @@ function next() {
   go('lobby');
 }
 function nextLabel() {
-  if (st.phase === 'video') return 'Закончить видео';
+  if (st.phase === 'video') return st.video?.img ? 'Убрать фото с экрана' : 'Закончить видео';
   const i = SEQ.indexOf(st.phase), n = NOMS[st.nom].title.ru;
   if (ORDER.length) {
     if (i >= 0 && i < SEQ.length - 1) return ['', 'Показать номинантов', 'Открыть голосование', 'Закрыть голосование', 'Объявить победителя'][i + 1];
@@ -147,11 +147,14 @@ function draw() {
   $('qrBig').classList.toggle('gold-b', !!st.qrBig); $('qrBig').textContent = st.qrBig ? 'Убрать большой QR' : 'QR на весь экран';
   $('net').textContent = online ? 'Онлайн-голосование подключено' : C.firebase ? 'Войди паролем ведущего (справа внизу)' : 'Демо-режим (без облака)';
   $('net').className = 'chip ' + (online ? 'ok' : C.firebase ? 'bad' : '');
-  const n = NOMS[st.nom], vs = [];
+  const n = NOMS[st.nom], vs = [], ps = [];
   if (n.video) vs.push([n.video, 'Видео номинации']);
-  n.nominees.forEach(p => p.video && vs.push([p.video, p.name]));
-  $('vids').innerHTML = (vs.length ? vs.map(([src, l]) => `<button type="button" class="btn wide" data-vid="${esc(src)}" data-lab="${esc(l)}">▶ ${esc(l)}</button>`).join('') : '<p class="muted">У этой номинации нет видео. Добавь поле video в config.js.</p>')
-    + (st.phase === 'video' ? '<button type="button" class="btn wide gold-b" id="stopVid">■ Остановить видео и вернуться</button>' : '');
+  n.nominees.forEach(p => { p.video && vs.push([p.video, p.name]); (p.full || p.photo) && ps.push([p.full || p.photo, p.name]); });
+  const curSrc = st.phase === 'video' ? st.video?.src : null;
+  $('vids').innerHTML = (vs.length ? vs.map(([src, l]) => `<button type="button" class="btn wide${src === curSrc ? ' gold-b' : ''}" data-vid="${esc(src)}" data-lab="${esc(l)}">▶ ${esc(l)}</button>`).join('') : '')
+    + (ps.length ? `<p class="muted">Фото на весь экран:</p>` + ps.map(([src, l]) => `<button type="button" class="btn wide${src === curSrc ? ' gold-b' : ''}" data-img="${esc(src)}" data-lab="${esc(l)}">🖼 ${esc(l)}</button>`).join('') : '')
+    + (!vs.length && !ps.length ? '<p class="muted">У этой номинации нет видео и фото.</p>' : '')
+    + (st.phase === 'video' ? `<button type="button" class="btn wide gold-b" id="stopVid">■ ${st.video?.img ? 'Убрать фото' : 'Остановить видео'} и вернуться</button>` : '');
   drawBars(); drawCloud();
 }
 function drawBars() {
@@ -209,7 +212,7 @@ app.addEventListener('click', e => {
   else if (b.id === 'restart') { if (confirm('Начать сценарий с начала? Голоса не удалятся.')) set({ step: -1, phase: 'lobby', lastAct: -1, act: -1 }); }
   else if (b.dataset.nom) { const i = +b.dataset.nom; if (i !== st.nom) { const k = ORDER.findIndex(o => o.t === 'nom' && o.i === i); set({ nom: i, phase: SEQ.includes(st.phase) ? 'break' : st.phase, ...(k >= 0 ? { step: k - 1 } : {}) }); } }
   else if (b.dataset.sfx) { Sfx.init(); if (DEMO) prev.sfx(b.dataset.sfx); else bus.send({ t: 'sfx', name: b.dataset.sfx }); }
-  else if (b.dataset.vid) set({ phase: 'video', video: { src: b.dataset.vid, label: b.dataset.lab }, ret: st.phase === 'video' ? st.ret : { phase: st.phase, nom: st.nom, winner: st.winner } });
+  else if (b.dataset.vid || b.dataset.img) { const src = b.dataset.vid || b.dataset.img; if (st.phase === 'video' && st.video?.src === src) return next(); set({ phase: 'video', video: { src, label: b.dataset.lab, img: !!b.dataset.img }, ret: st.phase === 'video' ? st.ret : { phase: st.phase, nom: st.nom, winner: st.winner } }); }
   else if (b.id === 'stopVid' || b.id === 'next') next();
   else if (b.id === 'qrBig') set({ qrBig: !st.qrBig });
   else if (b.dataset.prev) { Sfx.init(); if (b.classList.contains('playing')) { Sfx.stopPreview(); b.classList.remove('playing'); } else { document.querySelectorAll('.fan .playing').forEach(x => x.classList.remove('playing')); b.classList.add('playing'); Sfx.preview(b.dataset.prev); } }
