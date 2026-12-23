@@ -1,0 +1,139 @@
+// ============================================================
+//  DOSTYQ PREMIA — настройки
+//  Здесь меняются номинации, номинанты, фото и видео.
+//  Тексты: ru — русский, kz — казахский.
+//
+//  ФОТО: положи файл в папку photos/ с именем из поля photo
+//        (например photos/kosyak-2.jpg). Нет файла — будут инициалы.
+//  ВИДЕО: положи файл в папку videos/ с именем из поля video (mp4).
+//  fact — строка под именем (необязательно), например { ru: 'ЕНТ: 64 → 112', kz: 'ҰБТ: 64 → 112' }
+// ============================================================
+window.DOSTYQ_CONFIG = {
+  year: 2026,
+
+  // Адрес страницы голосования (для QR-кода). Пусто = определяется сам.
+  voteUrl: '',
+
+  // Живое голосование через интернет (Firebase). Заполняется при запуске — см. README.
+  firebase: {
+    apiKey: 'AIzaSyBv3qzdargbabBaBP7TGhSJFuDHcEoU0TU',
+    authDomain: 'dostyq-premia.firebaseapp.com',
+    projectId: 'dostyq-premia',
+    storageBucket: 'dostyq-premia.firebasestorage.app',
+    messagingSenderId: '29166656714',
+    appId: '1:29166656714:web:a5a5c4cff16a3f3ce76833'
+  },
+  adminEmail: 'smailovtannur@gmail.com',
+
+  sounds: { fanfare: 'ny4' },
+
+  // Концертная программа по порядку. На пульте — кнопки «Номер на сцене»; на экране покажется класс и жанр.
+  // kind: dance (би/танец), video (бейне/видео), scene (көрініс/сценка), quiz (викторина), kvn (КВН), song (ән/песня), game (ойын/игра)
+  program: [
+    { cls: '10 «А»', kind: 'scene' },
+    { cls: '11 «Е»', kind: 'dance' },
+    { cls: '10 «В»', kind: 'song' },
+    { cls: '10 «Г»', kind: 'dance' },
+    { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
+    { cls: '11 «В»', kind: 'dance' },
+    { cls: '11 «Ә»', kind: 'kvn' },
+    { cls: '10 «А»', kind: 'dance' },
+    { cls: '10 «Г»', kind: 'video' },
+    { cls: '11 «Б»', kind: 'game' },
+    { cls: '11 «Е»', kind: 'dance' },
+    { cls: '11 «Г» + 11 «Д»', kind: 'dance' }
+  ],
+
+  nominations: [
+    { id: 'kosyak', title: { ru: 'Косячник года', kz: 'Жылдың косячнигі' },
+      nominees: [
+        { name: 'Илья и Гилани', photo: 'photos/kosyak-1.jpg', video: 'videos/kosyak-1.mp4' },
+        { name: 'Акнур', photo: 'photos/kosyak-2.jpg', video: 'videos/kosyak-2.mp4' },
+        { name: 'Ералы', photo: 'photos/kosyak-3.jpg', video: 'videos/kosyak-3.mp4' }
+      ] },
+    { id: 'punctual', title: { ru: 'Самый пунктуальный ученик года', kz: 'Жылдың ең пунктуальный оқушысы' },
+      nominees: [
+        { name: 'Алишер', photo: 'photos/punctual-1.jpg' },
+        { name: 'Ерлик', photo: 'photos/punctual-2.jpg' },
+        { name: 'Тамерлан', photo: 'photos/punctual-3.jpg' }
+      ] },
+    { id: 'progress', title: { ru: 'Лучший прогресс года', kz: 'Ең үздік прогресс' },
+      nominees: [
+        { name: 'Темірбай Диас', photo: 'photos/progress-1.jpg' },
+        { name: 'Хабдрашитов Айтуар', photo: 'photos/progress-2.jpg' },
+        { name: 'Жанибек Алихан', photo: 'photos/progress-3.jpg' }
+      ] },
+    { id: 'news', title: { ru: 'Новость года', kz: 'Жыл жаңалығы' },
+      nominees: [
+        { name: 'Жаңа буфет', fact: { ru: 'Новый буфет' }, photo: 'photos/news-1.jpg' },
+        { name: 'ҰБТ 1 рет', fact: { ru: 'ЕНТ только один раз' }, photo: 'photos/news-2.jpg' },
+        { name: 'Айша проект', fact: { ru: 'Проект Айши' }, photo: 'photos/news-3.jpg' }
+      ] },
+    { id: 'crush', title: { ru: 'Краш года', kz: 'Жылдың крашы' },
+      nominees: [
+        { name: 'Нуртас', photo: 'photos/crush-1.jpg' },
+        { name: 'Адильжан', photo: 'photos/crush-2.jpg' },
+        { name: 'Жандарбек', photo: 'photos/crush-3.jpg' },
+        { name: 'Жастарбек', photo: 'photos/crush-4.jpg' }
+      ] },
+    { id: 'ubt', title: { ru: 'Чемпион ЕНТ', kz: 'ҰБТ чемпионы' },
+      nominees: [
+        { name: 'Аружан', photo: 'photos/ubt-1.jpg' },
+        { name: 'Ералы', photo: 'photos/ubt-2.jpg' },
+        { name: 'Владислав', photo: 'photos/ubt-3.jpg' }
+      ] },
+    { id: 'travel', title: { ru: 'Путешественник года', kz: 'Жыл саяхатшысы' },
+      nominees: [
+        { name: 'Ручка от окна', photo: 'photos/travel-1.jpg' },
+        { name: 'HDMI', photo: 'photos/travel-2.jpg' },
+        { name: 'Еркебұлан ағай', photo: 'photos/travel-3.jpg' },
+        { name: 'Анастасия', fact: { ru: 'Египет', kz: 'Египет' }, photo: 'photos/travel-4.jpg' }
+      ] },
+    { id: 'design', title: { ru: 'Лучшее оформление', kz: 'Үздік безендіру' },
+      nominees: [] },
+    { id: 'fail', title: { ru: 'Фиаско года', kz: 'Жыл фиаскосы' },
+      nominees: [
+        { name: 'Олимпиада', photo: 'photos/fail-1.jpg' },
+        { name: 'Оразалин Жан', fact: { ru: 'Телефон', kz: 'Телефон' }, photo: 'photos/fail-2.jpg' },
+        { name: 'Биболат', fact: { ru: 'ПКС', kz: 'ПКС' }, photo: 'photos/fail-3.jpg' },
+        { name: 'Коворкинг', photo: 'photos/fail-4.jpg' }
+      ] },
+    { id: 'dance', title: { ru: 'Лучший танец года', kz: 'Жылдың үздік биі' },
+      nominees: [
+        { name: '11 «Д»', photo: 'photos/dance-1.jpg', video: 'videos/dance-1.mp4' },
+        { name: '11 «Е»', photo: 'photos/dance-2.jpg', video: 'videos/dance-2.mp4' },
+        { name: '10 «В»', photo: 'photos/dance-3.jpg', video: 'videos/dance-3.mp4' },
+        { name: 'Самат ағай', photo: 'photos/dance-4.jpg', video: 'videos/dance-4.mp4' },
+        { name: 'Серік ағай', photo: 'photos/dance-5.jpg', video: 'videos/dance-5.mp4' },
+        { name: 'Ақан ағай', photo: 'photos/dance-6.jpg', video: 'videos/dance-6.mp4' },
+        { name: 'Арсен ағай', photo: 'photos/dance-7.jpg', video: 'videos/dance-7.mp4' }
+      ] },
+    { id: 'teacher', title: { ru: 'Любимый учитель года', kz: 'Жылдың сүйікті ұстазы' },
+      nominees: [
+        { name: 'Сергүл апай', photo: 'photos/teacher-1.jpg' },
+        { name: 'Гүлсім апай', photo: 'photos/teacher-2.jpg' },
+        { name: 'Жұлдыз апай', photo: 'photos/teacher-3.jpg' },
+        { name: 'Айгерім апай', photo: 'photos/teacher-4.jpg' },
+        { name: 'Амина апай', photo: 'photos/teacher-5.jpg' },
+        { name: 'Ғайни апай', photo: 'photos/teacher-6.jpg' },
+        { name: 'Айша апай', photo: 'photos/teacher-7.jpg' }
+      ] },
+    { id: 'wallpaper', title: { ru: 'Заставка года', kz: 'Жылдың заставкасы' },
+      nominees: [] },
+    { id: 'sport', title: { ru: 'Спортсмен года', kz: 'Жылдың спортшысы' },
+      nominees: [
+        { name: 'Алдияр', photo: 'photos/sport-1.jpg' },
+        { name: 'Мерей', photo: 'photos/sport-2.jpg' },
+        { name: 'Адильжан', photo: 'photos/sport-3.jpg' },
+        { name: 'Жан', photo: 'photos/sport-4.jpg' },
+        { name: 'Илья', photo: 'photos/sport-5.jpg' },
+        { name: 'Айтуар', photo: 'photos/sport-6.jpg' }
+      ] },
+    { id: 'loss', title: { ru: 'Потеря года', kz: 'Жылдың потерясы' },
+      nominees: [
+        { name: 'Мухаммед ағай', photo: 'photos/loss-1.jpg' },
+        { name: 'Серік ағай', photo: 'photos/loss-2.jpg' },
+        { name: 'Валентин ағай', photo: 'photos/loss-3.jpg' }
+      ] }
+  ]
+};

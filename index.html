@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOSTYQ Premia — голосование</title><meta name="theme-color" content="#5a040b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css"><style>html,body{margin:0;min-height:100%;background:#2a0205}#ph{min-height:100vh}</style>
+</head><body><div id="ph"></div>
+<script src="config.js"></script><script src="core.js"></script>
+<script>
+{
+const D = Dostyq, dev = D.deviceId(), NOMS = D.NOMS;
+let cl = null;
+const ph = D.Phone(document.getElementById('ph'), (n, c) => {
+  const nid = NOMS[n].id;
+  if (cl) cl.fs.setDoc(cl.fs.doc(cl.db, 'votes', nid + '_' + dev), { nom: nid, c, t: cl.fs.serverTimestamp() }).catch(e => console.error(e));
+  else D.bus.send({ t: 'vote', nid, dev, c });
+});
+D.cloud().then(c => {
+  cl = c;
+  if (!c) { D.bus.on(m => m.t === 'state' && ph.apply(m.s)); D.bus.send({ t: 'hello' }); return; }
+  c.fs.onSnapshot(c.fs.doc(c.db, 'live', 'state'), d => { const s = d.data(); if (s) ph.apply({ ...s, nom: Math.max(0, NOMS.findIndex(n => n.id === s.nomId)) }); });
+});
+}
+</script></body></html>

@@ -1,0 +1,228 @@
+// ============ DOSTYQ PREMIA — пульт ведущего ============
+{
+const D = window.Dostyq, { C, NOMS, esc, store, bus, Sfx } = D;
+const DEMO = !!window.DOSTYQ_DEMO;
+const SEQ = ['intro', 'nominees', 'voting', 'closed', 'winner'];
+const KINDS = { dance: ['Би', 'Танец'], video: ['Бейне', 'Видео'], scene: ['Көрініс', 'Сценка'], quiz: ['Викторина', 'Викторина'], kvn: ['КВН', 'КВН'], song: ['Ән', 'Песня'], game: ['Ойын', 'Игра'] };
+const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: a.cls + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()) }; });
+const PHASE_RU = { lobby: 'Заставка с QR', break: 'Номер / перерыв', intro: 'Объявление номинации', nominees: 'Номинанты на экране', voting: 'Идёт голосование', closed: 'Голосование закрыто', winner: 'Победитель', video: 'Видео' };
+
+let st = store.get('dostyq-state', null) || { phase: 'lobby', nom: 0, winner: 0, seq: 0, breakText: '' };
+if (st.phase === 'video') st = { ...st, ...(st.ret || { phase: 'lobby' }) };
+let votes = store.get('dostyq-votes', {});     // { nomId: { deviceId: nomineeIndex } }
+let picks = store.get('dostyq-picks', {});     // { nomId: nomineeIndex } — выбранный победитель
+let showCounts = !DEMO;
+let cl = null, unsub = null, online = false;
+
+const app = document.getElementById('app');
+app.innerHTML = `
+<header class="top">
+  <span class="brand gold">DOSTYQ</span><span class="role">${DEMO ? 'Демо: экран, пульт и телефон на одной странице' : 'Пульт ведущего'}</span>
+  <span class="chip" id="net"></span>
+  <span class="grow"></span>
+  ${DEMO ? '' : '<button type="button" id="openScreen" class="btn gold-b">Открыть экран для LED ↗</button>'}
+  <button type="button" id="mute" class="btn"></button>
+</header>
+<div class="lay">
+  <aside class="noms"><h3>Номинации</h3><ol id="nomList"></ol>
+    <h3>Общие экраны</h3>
+    <button type="button" class="btn wide" data-go="lobby">Заставка с QR-кодом</button>
+    <button type="button" class="btn wide" id="qrBig">QR на весь экран</button>
+    ${PROG.length ? '<h3>Программа концерта</h3><button type="button" class="btn wide gold-b" id="progNext"></button><ol id="progList" class="prog"></ol>' : ''}
+    <label class="fld">Сейчас на сцене (необязательно)<input id="breakText" placeholder="Например: танец 9 «А» класса"></label>
+    <button type="button" class="btn wide" data-go="break">Номер / перерыв</button>
+  </aside>
+  <section class="mid">
+    <div class="prevrow">
+      <div class="prevwrap"><div id="prev" class="prev"></div><div class="now" id="now"></div></div>
+      ${DEMO ? '<div class="phonewrap"><div class="phone"><div class="notch"></div><div id="phone" class="phscr"></div></div><p class="cap">Так видят зрители на телефоне — попробуй проголосовать</p></div>' : ''}
+    </div>
+    <div class="steps" id="steps"></div>
+    <button type="button" class="btn next" id="next"></button>
+  </section>
+  <section class="side">
+    <div class="panel"><div class="ph-h"><h3>Голоса</h3><button type="button" class="btn sm" id="peek"></button></div>
+      <p class="muted">Видно только тебе — на экране голоса не показываются.</p>
+      <div id="bars"></div>
+      ${DEMO ? '<button type="button" class="btn wide" id="bots">+ 25 голосов от «зала»</button>' : ''}
+      <button type="button" class="btn sm ghost" id="reset">Сбросить голоса этой номинации</button>
+    </div>
+    <div class="panel"><h3>Видео</h3><div id="vids"></div></div>
+    <div class="panel"><h3>Звуки</h3><div class="sfx">
+      <button type="button" class="btn" data-sfx="fanfare">Фанфары</button><button type="button" class="btn" data-sfx="bells">Бубенцы</button>
+      <button type="button" class="btn" data-sfx="roll">Барабанная дробь</button><button type="button" class="btn" data-sfx="crash">Тарелка</button>
+      <button type="button" class="btn" data-sfx="applause">Аплодисменты</button><button type="button" class="btn" data-sfx="sparkle">Блёстки</button>
+      <button type="button" class="btn" data-sfx="confetti">Конфетти</button><button type="button" class="btn" data-sfx="stop">Стоп звук</button></div>
+      <p class="muted">Звуки номинаций играют сами: фанфары, бубенцы, дробь перед победителем, тарелка и аплодисменты.</p></div>
+    <div class="panel" id="cloudPanel"></div>
+  </section>
+</div>`;
+
+const $ = id => document.getElementById(id);
+const nomId = () => NOMS[st.nom].id;
+const counts = (i = st.nom) => { const c = NOMS[i].nominees.map(() => 0); Object.values(votes[NOMS[i].id] || {}).forEach(v => { if (c[v] != null) c[v]++; }); return c; };
+const leader = (i = st.nom) => { const c = counts(i), m = Math.max(0, ...c); return { idx: c.indexOf(m), tie: c.filter(x => x === m).length > 1 && m > 0, max: m }; };
+
+// ---------- Экран-превью и телефон ----------
+const prev = D.Screen($('prev'), { sound: DEMO, reportVideoEnd: DEMO });
+const phone = DEMO ? D.Phone($('phone'), (n, i) => addVote(NOMS[n].id, 'demo-phone', i), { key: 'dostyq-demo-mine' }) : null;
+if (DEMO) document.addEventListener('pointerdown', () => Sfx.init(), { capture: true });
+
+// ---------- Состояние ----------
+function set(patch) {
+  if (!('qrBig' in patch) && patch.phase && patch.phase !== st.phase) patch.qrBig = false;
+  st = { ...st, ...patch, fanfare: Sfx.fanfareName, seq: (st.seq || 0) + 1 };
+  store.set('dostyq-state', st);
+  bus.send({ t: 'state', s: st });
+  prev.apply(st); phone?.apply(st);
+  pushCloud(); watchVotes(); draw();
+}
+function go(phase) {
+  if (phase === 'winner') { const p = picks[nomId()] ?? leader().idx; picks[nomId()] = p; store.set('dostyq-picks', picks); return set({ phase, winner: p }); }
+  if (phase === 'break') return set({ phase, breakText: $('breakText').value.trim(), breakSub: '', act: -1 });
+  set({ phase });
+}
+function next() {
+  if (st.phase === 'video') return set({ ...(st.ret || { phase: 'lobby' }), video: null, ret: null });
+  const i = SEQ.indexOf(st.phase);
+  if (i < 0) return go('intro');
+  if (i < SEQ.length - 1) return go(SEQ[i + 1]);
+  if (st.nom < NOMS.length - 1) return set({ phase: 'break', nom: st.nom + 1, breakText: $('breakText').value.trim(), breakSub: '', act: -1 });
+  go('lobby');
+}
+function nextLabel() {
+  if (st.phase === 'video') return 'Закончить видео';
+  const i = SEQ.indexOf(st.phase), n = NOMS[st.nom].title.ru;
+  if (i < 0) return `Объявить: «${n}»`;
+  if (i < SEQ.length - 1) return ['', 'Показать номинантов', 'Открыть голосование', 'Закрыть голосование', 'Объявить победителя'][i + 1];
+  return st.nom < NOMS.length - 1 ? `Дальше: номер, потом «${NOMS[st.nom + 1].title.ru}»` : 'Финальная заставка';
+}
+function addVote(nid, dev, c) {
+  if (st.phase !== 'voting' || nid !== nomId()) return;
+  (votes[nid] ||= {})[dev] = c; store.set('dostyq-votes', votes); drawBars();
+}
+
+// ---------- Отрисовка пульта ----------
+function draw() {
+  $('nomList').innerHTML = NOMS.map((n, i) => {
+    const w = picks[n.id], done = w != null && (i !== st.nom || st.phase === 'winner' || st.phase === 'break' && st.nom > i);
+    const miss = missing[n.id], warn = !n.nominees.length ? 'нет номинантов' : miss ? 'нет файлов: ' + miss : '';
+    return `<li><button type="button" data-nom="${i}" class="${i === st.nom ? 'on' : ''}"><span class="n">${i + 1}</span><span>${esc(n.title.ru)}<small>${done && n.nominees[w] ? '🏆 ' + esc(n.nominees[w].name) : esc(n.title.kz)}</small>${warn ? `<small class="miss">${warn}</small>` : ''}</span></button></li>`;
+  }).join('');
+  const i = SEQ.indexOf(st.phase);
+  $('steps').innerHTML = SEQ.map((p, k) => `<button type="button" class="step${p === st.phase ? ' on' : ''}${i > k ? ' done' : ''}" data-go="${p}"><span>${k + 1}</span>${['Объявить', 'Номинанты', 'Открыть голосование', 'Закрыть', 'Победитель'][k]}</button>`).join('');
+  $('now').innerHTML = `<b>На экране:</b> ${PHASE_RU[st.phase]}${SEQ.includes(st.phase) ? ` · «${esc(NOMS[st.nom].title.ru)}»` : ''}`;
+  if (PROG.length) {
+    const cur = st.phase === 'break' ? st.act ?? -1 : -1, nx = Math.min((st.lastAct ?? -1) + 1, PROG.length - 1);
+    $('progList').innerHTML = PROG.map((a, k) => `<li><button type="button" data-act="${k}" class="${k === cur ? 'on' : ''}${k <= (st.lastAct ?? -1) && k !== cur ? ' done' : ''}"><span class="n">${k + 1}</span>${esc(a.ru)}</button></li>`).join('');
+    $('progNext').innerHTML = (st.lastAct ?? -1) >= PROG.length - 1 ? 'Все номера показаны' : `▶ На сцену: ${esc(PROG[nx].ru)}`;
+  }
+  $('next').innerHTML = `${esc(nextLabel())} <kbd>Пробел</kbd>`;
+  $('mute').textContent = Sfx.muted ? 'Звук: выкл' : 'Звук: вкл';
+  $('qrBig').classList.toggle('gold-b', !!st.qrBig); $('qrBig').textContent = st.qrBig ? 'Убрать большой QR' : 'QR на весь экран';
+  $('net').textContent = online ? 'Онлайн-голосование подключено' : C.firebase ? 'Войди паролем ведущего (справа внизу)' : 'Демо-режим (без облака)';
+  $('net').className = 'chip ' + (online ? 'ok' : C.firebase ? 'bad' : '');
+  const n = NOMS[st.nom], vs = [];
+  if (n.video) vs.push([n.video, 'Видео номинации']);
+  n.nominees.forEach(p => p.video && vs.push([p.video, p.name]));
+  $('vids').innerHTML = (vs.length ? vs.map(([src, l]) => `<button type="button" class="btn wide" data-vid="${esc(src)}" data-lab="${esc(l)}">▶ ${esc(l)}</button>`).join('') : '<p class="muted">У этой номинации нет видео. Добавь поле video в config.js.</p>')
+    + (st.phase === 'video' ? '<button type="button" class="btn wide gold-b" id="stopVid">■ Остановить видео и вернуться</button>' : '');
+  drawBars(); drawCloud();
+}
+function drawBars() {
+  const c = counts(), tot = c.reduce((a, b) => a + b, 0), L = leader(), pick = picks[nomId()] ?? L.idx;
+  $('peek').textContent = showCounts ? 'Скрыть' : 'Показать';
+  $('bars').innerHTML = `<p class="tot">Всего голосов: <b>${tot}</b>${st.phase === 'voting' ? ' <span class="live">● идёт</span>' : ''}</p>` + NOMS[st.nom].nominees.map((p, i) => {
+    const pc = tot ? Math.round(c[i] / tot * 100) : 0;
+    return `<label class="bar${i === pick ? ' pick' : ''}"><input type="radio" name="pick" value="${i}" ${i === pick ? 'checked' : ''}>
+      <span class="bn">${esc(p.name)}</span><span class="bv">${showCounts ? `${c[i]} · ${pc}%` : '••'}</span>
+      <span class="track"><i style="width:${showCounts ? pc : 0}%"></i></span></label>`;
+  }).join('') + (L.tie && showCounts ? '<p class="warn">Ничья! Отметь победителя вручную.</p>' : '<p class="muted">Победитель по умолчанию — у кого больше голосов. Можно отметить вручную.</p>');
+}
+
+// ---------- Облако ----------
+function drawCloud() {
+  const p = $('cloudPanel');
+  if (!C.firebase) { p.innerHTML = `<h3>Онлайн-голосование</h3><p class="muted">${DEMO ? 'В демо голоса идут с телефона справа и кнопки «+ 25 голосов». На концерте подключим облако — и голосовать сможет весь зал по QR.' : 'Облако не подключено: голоса принимаются только с вкладок в этом же браузере. Заполни firebase в config.js.'}</p>`; return; }
+  if (online) { p.innerHTML = `<h3>Онлайн-голосование</h3><p class="muted">Подключено. Ссылка для QR: <b>${esc(D.shortUrl(D.voteUrl()))}</b></p>`; return; }
+  p.innerHTML = `<h3>Вход ведущего</h3><form id="login"><label class="fld">Пароль ведущего<input id="pw" type="password" autocomplete="current-password"></label><button class="btn wide gold-b">Войти</button><p class="muted" id="lerr"></p></form>`;
+  $('login').onsubmit = async e => {
+    e.preventDefault(); cl = await D.cloud(); if (!cl) { $('lerr').textContent = 'Нет связи с Firebase'; return; }
+    try { await cl.auth.signInWithEmailAndPassword(cl.au, C.adminEmail, $('pw').value); } catch (er) { $('lerr').textContent = 'Неверный пароль'; }
+  };
+}
+async function initCloud() {
+  if (!C.firebase) return; cl = await D.cloud(); if (!cl) return draw();
+  cl.auth.onAuthStateChanged(cl.au, u => { online = !!u; if (online) { pushCloud(); watchVotes(true); } draw(); });
+}
+function pushCloud() {
+  if (!online) return;
+  const { fs, db } = cl, s = { phase: st.phase === 'video' ? (st.ret?.phase || 'lobby') : st.phase, nom: st.nom, nomId: nomId(), winner: st.winner ?? 0, seq: st.seq };
+  fs.setDoc(fs.doc(db, 'live', 'state'), s).catch(e => console.error(e));
+}
+let watching = null;
+function watchVotes(force) {
+  if (!online || (!force && watching === nomId())) return;
+  unsub?.(); watching = nomId();
+  const { fs, db } = cl, nid = watching;
+  unsub = fs.onSnapshot(fs.query(fs.collection(db, 'votes'), fs.where('nom', '==', nid)), snap => {
+    const m = {}; snap.forEach(d => { m[d.id] = d.data().c; }); votes[nid] = m; store.set('dostyq-votes', votes); drawBars();
+  });
+}
+
+// ---------- События ----------
+bus.on(m => {
+  if (m.t === 'hello') bus.send({ t: 'state', s: st });
+  if (m.t === 'vote') addVote(m.nid, m.dev, m.c);
+  if (m.t === 'videoEnded' && st.phase === 'video') next();
+  if (m.t === 'toggleQr') set({ qrBig: !st.qrBig });
+});
+app.addEventListener('click', e => {
+  const b = e.target.closest('button,input[type=radio]'); if (!b) return;
+  if (b.dataset.go) go(b.dataset.go);
+  else if (b.dataset.act) { const k = +b.dataset.act; set({ phase: 'break', breakText: PROG[k].text, breakSub: PROG[k].sub, act: k, lastAct: Math.max(k, st.lastAct ?? -1) }); }
+  else if (b.id === 'progNext') { const k = (st.lastAct ?? -1) + 1; if (k < PROG.length) set({ phase: 'break', breakText: PROG[k].text, breakSub: PROG[k].sub, act: k, lastAct: k }); }
+  else if (b.dataset.nom) { const i = +b.dataset.nom; if (i !== st.nom) set({ nom: i, phase: SEQ.includes(st.phase) ? 'break' : st.phase }); }
+  else if (b.dataset.sfx) { Sfx.init(); if (DEMO) prev.sfx(b.dataset.sfx); else bus.send({ t: 'sfx', name: b.dataset.sfx }); }
+  else if (b.dataset.vid) set({ phase: 'video', video: { src: b.dataset.vid, label: b.dataset.lab }, ret: st.phase === 'video' ? st.ret : { phase: st.phase, nom: st.nom, winner: st.winner } });
+  else if (b.id === 'stopVid' || b.id === 'next') next();
+  else if (b.id === 'qrBig') set({ qrBig: !st.qrBig });
+  else if (b.dataset.prev) { Sfx.init(); if (b.classList.contains('playing')) { Sfx.stopPreview(); b.classList.remove('playing'); } else { document.querySelectorAll('.fan .playing').forEach(x => x.classList.remove('playing')); b.classList.add('playing'); Sfx.preview(b.dataset.prev); } }
+  else if (b.name === 'fan') { Sfx.setFanfare(b.value); set({}); }
+  else if (b.id === 'peek') { showCounts = !showCounts; drawBars(); }
+  else if (b.id === 'reset') { delete votes[nomId()]; store.set('dostyq-votes', votes); if (online) resetCloud(); drawBars(); }
+  else if (b.id === 'bots') { if (st.phase !== 'voting') { $('bars').insertAdjacentHTML('beforeend', '<p class="warn">Сначала открой голосование (шаг 3).</p>'); return; } const w = NOMS[st.nom].nominees.map(() => Math.random() + .2); for (let k = 0; k < 25; k++) { let r = Math.random() * w.reduce((a, b) => a + b), j = 0; while ((r -= w[j]) > 0) j++; addVote(nomId(), 'bot' + Math.random().toString(36).slice(2), j); } }
+  else if (b.id === 'mute') { Sfx.setMuted(!Sfx.muted); bus.send({ t: 'mute', m: Sfx.muted }); draw(); }
+  else if (b.id === 'openScreen') window.open('screen.html', 'dostyq-screen', 'popup,width=1280,height=720');
+  else if (b.name === 'pick') { picks[nomId()] = +b.value; store.set('dostyq-picks', picks); drawBars(); if (st.phase === 'winner') set({ winner: +b.value }); }
+});
+async function resetCloud() {
+  const { fs, db } = cl, q = await fs.getDocs(fs.query(fs.collection(db, 'votes'), fs.where('nom', '==', nomId())));
+  q.forEach(d => fs.deleteDoc(d.ref));
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) return;
+  if (e.code === 'Space' || e.key === 'ArrowRight') { e.preventDefault(); Sfx.init(); next(); }
+});
+
+// Проверка: все ли фото и видео на месте
+const missing = {};
+async function exists(f) {
+  const m = f.match(/^(.*)\.(jpe?g|png|webp)$/i), list = m ? [f, ...['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG'].map(x => m[1] + '.' + x)] : [f];
+  for (const u of list) { try { const r = await fetch(u, { method: 'HEAD', cache: 'no-store' }); if (r.ok) return true; } catch (e) {} }
+  return false;
+}
+(async () => {
+  for (const n of NOMS) {
+    let k = 0;
+    for (const p of n.nominees) for (const f of [p.photo, p.video]) {
+      if (!f) continue;
+      if (!(await exists(f))) k++;
+    }
+    if (k) missing[n.id] = k;
+  }
+  draw();
+})();
+
+prev.apply(st); phone?.apply(st); bus.send({ t: 'state', s: st }); draw(); initCloud();
+}

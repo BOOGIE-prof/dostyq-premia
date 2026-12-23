@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOSTYQ — экран</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css"><style>html,body{margin:0;background:#000;cursor:none}</style>
+</head><body><div id="scr" class="full"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="config.js"></script><script src="core.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="scene.js"></script>
+<script>
+{
+const D = Dostyq, scr = D.Screen(document.getElementById('scr'), { sound: true, reportVideoEnd: true, unlock: true, full: true });
+scr.apply(D.store.get('dostyq-state', { phase: 'lobby', nom: 0 }));
+D.bus.on(m => {
+  if (m.t === 'state' && m.s.seq !== scr.state?.seq) scr.apply(m.s);
+  if (m.t === 'sfx') scr.sfx(m.name);
+  if (m.t === 'mute') D.Sfx.setMuted(m.m);
+});
+D.bus.send({ t: 'hello' });
+document.addEventListener('dblclick', () => document.documentElement.requestFullscreen?.());
+}
+</script></body></html>
