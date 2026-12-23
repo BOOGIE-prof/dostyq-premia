@@ -65,3 +65,8 @@ kbd{font:600 11px var(--sans);padding:2px 6px;border-radius:6px;border:1px solid
 .noms li small.miss{color:#ffb08f}
 
 .noms h3 .btn{float:right;margin-top:-4px}.prog{max-height:48vh;overflow:auto;position:relative}.prog button.nom{background:rgba(120,20,26,.35)}.prog button.end{border-style:dashed}
+.actp:empty{display:none}.actp{margin:12px 0 10px;padding:16px 18px;border-radius:16px;border:1px solid rgba(226,184,92,.35);background:linear-gradient(180deg,rgba(90,10,18,.55),rgba(20,3,6,.6))}
+.actp .ah{display:flex;align-items:center;gap:12px;margin-bottom:12px;font:600 20px var(--sans,Montserrat);color:#f3e7d3}.actp .ah .n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:rgba(226,184,92,.2);color:#e2b85c}
+.actp .mrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}.actp .btn.big{font-size:18px;padding:14px 22px;min-width:240px}
+.actp .vol{display:flex;align-items:center;gap:8px;margin-left:auto;font:500 13px var(--sans,Montserrat);color:#cdb99a}.actp .vol input{width:140px;accent-color:#e2b85c}
+.prog-bar{position:relative;height:30px;border-radius:10px;background:rgba(0,0,0,.4);border:1px solid rgba(226,184,92,.2);cursor:pointer;overflow:hidden;margin-top:6px}.prog-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#8a5a1c,#e2b85c);opacity:.6}.prog-bar span{position:absolute;inset:0;display:grid;place-items:center;font:600 13px var(--sans,Montserrat);color:#fff;pointer-events:none}

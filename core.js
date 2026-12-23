@@ -104,5 +104,30 @@ function Phone(host, onVote, opts = {}) {
   return { apply(ns) { const ch = ns.phase !== s.phase || ns.nom !== s.nom || ns.winner !== s.winner; s = ns; if (ch) draw(); } };
 }
 
-window.Dostyq = { C, NOMS, esc, tr, store, bus, cloud, Phone, initials, deviceId, voteUrl, shortUrl, qrSvg, STATUE };
+// ---------- Музыка и видео: сохранение в браузере, чтобы на концерте играло без интернета ----------
+const MC = 'dostyq-media-v1', blobs = new Map();
+const mediaList = () => {
+  const l = [];
+  (C.program || []).forEach(a => { a.music && l.push(a.music); a.video && l.push(a.video); });
+  NOMS.forEach(n => { n.video && l.push(n.video); n.nominees.forEach(p => p.video && l.push(p.video)); });
+  return [...new Set(l)];
+};
+const openMC = () => window.caches ? caches.open(MC) : Promise.reject(new Error('no cache'));
+const media = {
+  list: mediaList,
+  async url(src) {
+    if (!src) return src; if (blobs.has(src)) return blobs.get(src);
+    try { const r = await (await openMC()).match(src); if (r) { const u = URL.createObjectURL(await r.blob()); blobs.set(src, u); return u; } } catch (e) {}
+    return src;
+  },
+  async has(src) { try { return !!(await (await openMC()).match(src)); } catch (e) { return false; } },
+  async save(src) {
+    const c = await openMC(); if (await c.match(src)) return 'have';
+    const r = await fetch(src, { cache: 'no-store' }); if (!r.ok) return 'missing';
+    const b = await r.blob(); await c.put(src, new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || '' } })); return b.size;
+  },
+  async clear() { blobs.forEach(u => URL.revokeObjectURL(u)); blobs.clear(); try { await caches.delete(MC); } catch (e) {} }
+};
+
+window.Dostyq = { C, NOMS, esc, tr, store, bus, cloud, Phone, initials, deviceId, voteUrl, shortUrl, qrSvg, STATUE, media };
 })();

@@ -4,7 +4,7 @@ const D = window.Dostyq, { C, NOMS, esc, store, bus, Sfx } = D;
 const DEMO = !!window.DOSTYQ_DEMO;
 const SEQ = ['intro', 'nominees', 'voting', 'closed', 'winner'];
 const KINDS = { dance: ['Би', 'Танец'], video: ['Бейне', 'Видео'], scene: ['Көрініс', 'Сценка'], quiz: ['Викторина', 'Викторина'], kvn: ['КВН', 'КВН'], song: ['Ән', 'Песня'], game: ['Ойын', 'Игра'] };
-const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: a.cls + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()) }; });
+const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: a.cls + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()), music: a.music, video: a.video }; });
 // Общий сценарий: номера и номинации вперемешку (config.js → order)
 const ORDER = (C.order || []).map(x => {
   if (typeof x === 'number') return PROG[x - 1] ? { t: 'act', k: x - 1, ru: PROG[x - 1].ru } : null;
@@ -44,6 +44,7 @@ app.innerHTML = `
       <div class="prevwrap"><div id="prev" class="prev"></div><div class="now" id="now"></div></div>
       ${DEMO ? '<div class="phonewrap"><div class="phone"><div class="notch"></div><div id="phone" class="phscr"></div></div><p class="cap">Так видят зрители на телефоне — попробуй проголосовать</p></div>' : ''}
     </div>
+    <div class="actp" id="actp"></div>
     <div class="steps" id="steps"></div>
     <button type="button" class="btn next" id="next"></button>
   </section>
@@ -61,6 +62,8 @@ app.innerHTML = `
       <button type="button" class="btn" data-sfx="applause">Аплодисменты</button><button type="button" class="btn" data-sfx="sparkle">Блёстки</button>
       <button type="button" class="btn" data-sfx="confetti">Конфетти</button><button type="button" class="btn" data-sfx="stop">Стоп звук</button></div>
       <p class="muted">Звуки номинаций играют сами: фанфары, бубенцы, дробь перед победителем, тарелка и аплодисменты.</p></div>
+    <div class="panel" id="dlPanel"><h3>Музыка и видео без интернета</h3><p class="muted" id="dlInfo">Проверяю…</p>
+      <button type="button" class="btn wide gold-b" id="dlAll">⬇ Скачать всё заранее</button><button type="button" class="btn sm ghost" id="dlClear">Очистить и скачать заново</button></div>
     <div class="panel" id="cloudPanel"></div>
   </section>
 </div>`;
@@ -115,6 +118,7 @@ function nextLabel() {
   if (ORDER.length) {
     if (i >= 0 && i < SEQ.length - 1) return ['', 'Показать номинантов', 'Открыть голосование', 'Закрыть голосование', 'Объявить победителя'][i + 1];
     const o = ORDER[stepNow() + 1];
+    if (curAct() >= 0 && ms.music?.playing) return 'Дальше (музыка плавно затихнет)';
     if (!o) return 'Финальная заставка с QR';
     return o.t === 'act' ? `Дальше: номер ${o.k + 1} — ${PROG[o.k].ru}` : o.t === 'nom' ? `Дальше: номинация «${o.ru}»` : 'Дальше: финал «С Новым годом!»';
   }
@@ -125,6 +129,44 @@ function nextLabel() {
 function addVote(nid, dev, c) {
   if (st.phase !== 'voting' || nid !== nomId()) return;
   (votes[nid] ||= {})[dev] = c; store.set('dostyq-votes', votes); drawBars();
+}
+
+// ---------- Музыка и видео номера ----------
+const sendMedia = m => DEMO ? prev.media(m) : bus.send({ t: 'media', ...m });
+let ms = { music: {}, video: null }, mErr = '';
+const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const curAct = () => st.phase === 'break' && st.act >= 0 ? st.act : st.phase === 'video' && st.ret?.phase === 'break' && st.ret.act >= 0 ? st.ret.act : -1;
+function drawAct() {
+  const k = curAct(), el = $('actp'); $('steps').style.display = k >= 0 ? 'none' : '';
+  if (k < 0) { el.innerHTML = ''; return; }
+  const a = PROG[k], vplay = st.phase === 'video' && st.video?.src === a.video;
+  el.innerHTML = `<div class="ah"><span class="n">${k + 1}</span><b>${esc(a.ru)}</b></div>`
+    + (a.music ? `<div class="mrow"><button type="button" class="btn big gold-b" id="mPlay"></button><button type="button" class="btn" id="mRe">⟲ С начала</button><button type="button" class="btn" id="mFade">🔉 Плавно убрать</button>
+       <label class="vol">Громкость<input type="range" id="mVol" min="0" max="1" step="0.05" value="${ms.music.vol ?? 1}"></label></div>
+       <div class="prog-bar" id="mBar"><i></i><span></span></div>` : '')
+    + (a.video ? `<div class="mrow"><button type="button" class="btn big${vplay ? '' : ' gold-b'}" id="vAct">${vplay ? '■ Убрать видео с экрана' : '▶ Видео номера на весь экран'}</button>${vplay ? '<button type="button" class="btn" id="vToggle">⏯ Пауза / дальше</button><button type="button" class="btn" id="vRe">⟲ С начала</button>' : ''}</div>${vplay ? '<div class="prog-bar" id="vBar"><i></i><span></span></div>' : ''}` : '')
+    + (!a.music && !a.video ? '<p class="muted">У этого номера нет музыки и видео. Пришли файл, и я добавлю.</p>' : '')
+    + (mErr ? `<p class="warn">${esc(mErr)}</p>` : '') + (a.music && !DEMO ? '<p class="muted">Музыка играет из окна экрана (LED). Если пульт не видит экран, открой его кнопкой вверху.</p>' : '');
+  tickAct();
+}
+function tickAct() {
+  const k = curAct(); if (k < 0) return; const a = PROG[k];
+  const m = ms.music?.src === a.music ? ms.music : { cur: 0, dur: 0, playing: false };
+  if ($('mPlay')) $('mPlay').textContent = m.playing ? '⏸ Пауза' : m.cur > 0 ? '▶ Продолжить музыку' : '▶ Включить музыку';
+  const bar = (id, t) => { const b = $(id); if (!b) return; b.querySelector('i').style.width = (t.dur ? t.cur / t.dur * 100 : 0) + '%'; b.querySelector('span').textContent = `${fmt(t.cur)} / ${t.dur ? fmt(t.dur) : '–:––'}`; };
+  bar('mBar', m); if (ms.video) bar('vBar', ms.video);
+}
+bus.on(m => { if (m.t !== 'mstat') return; if (m.err) { mErr = m.err; drawAct(); return; } const was = ms.music?.playing; ms = m; if (mErr && m.music?.playing) { mErr = ''; drawAct(); } else tickAct(); if (was !== m.music?.playing) draw(); });
+
+// ---------- Скачать всё заранее ----------
+async function dlStatus() {
+  const l = D.media.list(); let have = 0; for (const f of l) if (await D.media.has(f)) have++;
+  $('dlInfo').textContent = !window.caches ? 'Этот браузер не умеет сохранять файлы. Открой сайт в Chrome.' : l.length ? `Сохранено ${have} из ${l.length} файлов.${have < l.length ? ' Перед концертом нажми «Скачать всё заранее», на том ноутбуке, где будет экран.' : ' Всё готово: играет даже без интернета.'}` : 'Пока нет файлов музыки и видео.';
+}
+async function dlAll() {
+  const l = D.media.list(); let i = 0, mb = 0, miss = [];
+  for (const f of l) { i++; $('dlInfo').textContent = `Скачиваю ${i} из ${l.length}… ${Math.round(mb)} МБ`; try { const r = await D.media.save(f); if (r === 'missing') miss.push(f); else if (typeof r === 'number') mb += r / 1048576; } catch (e) { miss.push(f); } }
+  await dlStatus(); if (miss.length) $('dlInfo').textContent += ' Не найдены: ' + miss.join(', ');
 }
 
 // ---------- Отрисовка пульта ----------
@@ -155,7 +197,7 @@ function draw() {
     + (ps.length ? `<p class="muted">Фото на весь экран:</p>` + ps.map(([src, l]) => `<button type="button" class="btn wide${src === curSrc ? ' gold-b' : ''}" data-img="${esc(src)}" data-lab="${esc(l)}">🖼 ${esc(l)}</button>`).join('') : '')
     + (!vs.length && !ps.length ? '<p class="muted">У этой номинации нет видео и фото.</p>' : '')
     + (st.phase === 'video' ? `<button type="button" class="btn wide gold-b" id="stopVid">■ ${st.video?.img ? 'Убрать фото' : 'Остановить видео'} и вернуться</button>` : '');
-  drawBars(); drawCloud();
+  drawBars(); drawCloud(); drawAct();
 }
 function drawBars() {
   const c = counts(), tot = c.reduce((a, b) => a + b, 0), L = leader(), pick = picks[nomId()] ?? L.idx;
@@ -209,6 +251,14 @@ app.addEventListener('click', e => {
   const b = e.target.closest('button,input[type=radio]'); if (!b) return;
   if (b.dataset.go) go(b.dataset.go);
   else if (b.dataset.step) enter(+b.dataset.step);
+  else if (b.id === 'mPlay') { Sfx.init(); const a = PROG[curAct()]; sendMedia({ kind: 'music', cmd: ms.music?.src === a.music && ms.music.playing ? 'pause' : 'play', src: a.music, act: curAct() }); }
+  else if (b.id === 'mRe') { Sfx.init(); const a = PROG[curAct()]; sendMedia({ kind: 'music', cmd: 'restart', src: a.music, act: curAct() }); }
+  else if (b.id === 'mFade') sendMedia({ kind: 'music', cmd: 'fade' });
+  else if (b.id === 'vAct') { const a = PROG[curAct()]; if (st.phase === 'video') next(); else set({ phase: 'video', video: { src: a.video, label: a.ru }, ret: { phase: st.phase, nom: st.nom, winner: st.winner, act: st.act, breakText: st.breakText, breakSub: st.breakSub, fin: false } }); }
+  else if (b.id === 'vToggle') sendMedia({ kind: 'video', cmd: 'toggle' });
+  else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
+  else if (b.id === 'dlAll') { b.disabled = true; dlAll().finally(() => b.disabled = false); }
+  else if (b.id === 'dlClear') { if (confirm('Удалить сохранённые файлы и скачать заново?')) D.media.clear().then(dlAll); }
   else if (b.id === 'restart') { if (confirm('Начать сценарий с начала? Голоса не удалятся.')) set({ step: -1, phase: 'lobby', lastAct: -1, act: -1 }); }
   else if (b.dataset.nom) { const i = +b.dataset.nom; if (i !== st.nom) { const k = ORDER.findIndex(o => o.t === 'nom' && o.i === i); set({ nom: i, phase: SEQ.includes(st.phase) ? 'break' : st.phase, ...(k >= 0 ? { step: k - 1 } : {}) }); } }
   else if (b.dataset.sfx) { Sfx.init(); if (DEMO) prev.sfx(b.dataset.sfx); else bus.send({ t: 'sfx', name: b.dataset.sfx }); }
@@ -228,6 +278,11 @@ async function resetCloud() {
   const { fs, db } = cl, q = await fs.getDocs(fs.query(fs.collection(db, 'votes'), fs.where('nom', '==', nomId())));
   q.forEach(d => fs.deleteDoc(d.ref));
 }
+app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); });
+app.addEventListener('pointerdown', e => {
+  const b = e.target.closest('#mBar,#vBar'); if (!b) return; const t = b.id === 'mBar' ? ms.music : ms.video; if (!t?.dur) return;
+  const r = b.getBoundingClientRect(); sendMedia({ kind: b.id === 'mBar' ? 'music' : 'video', cmd: 'seek', at: (e.clientX - r.left) / r.width * t.dur });
+});
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
   if (e.code === 'Space' || e.key === 'ArrowRight') { e.preventDefault(); Sfx.init(); next(); }
@@ -252,5 +307,5 @@ async function exists(f) {
   draw();
 })();
 
-prev.apply(st); phone?.apply(st); bus.send({ t: 'state', s: st }); draw(); initCloud();
+prev.apply(st); phone?.apply(st); bus.send({ t: 'state', s: st }); draw(); initCloud(); dlStatus();
 }

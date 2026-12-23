@@ -14,6 +14,7 @@ scr.apply(D.store.get('dostyq-state', { phase: 'lobby', nom: 0 }));
 D.bus.on(m => {
   if (m.t === 'state' && m.s.seq !== scr.state?.seq) scr.apply(m.s);
   if (m.t === 'sfx') scr.sfx(m.name);
+  if (m.t === 'media') scr.media(m);
   if (m.t === 'mute') D.Sfx.setMuted(m.m);
 });
 D.bus.send({ t: 'hello' });

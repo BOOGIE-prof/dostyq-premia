@@ -173,9 +173,9 @@ function Screen(host, opts = {}) {
   host.classList.add('sc-host');
   host.innerHTML = `<div class="stage" data-phase="lobby"><canvas class="bg"></canvas><div class="content"></div>
     <button type="button" class="qr-corner" aria-label="Показать QR на весь экран"></button><canvas class="fx"></canvas>
-    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div></div>`;
+    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div><audio class="mus" preload="auto"></audio></div>`;
   const st = host.querySelector('.stage'), ct = st.querySelector('.content'), bg = st.querySelector('.bg'), fxc = st.querySelector('.fx');
-  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
+  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), mus = st.querySelector('audio.mus'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
   const drawBg = glBg(bg), fx = confetti(fxc), snd = () => opts.sound && !Sfx.muted;
   let cur = null, tm = 0, glow = 0, glowT = 0;
   const QR = D.qrSvg(D.voteUrl()), URL_T = esc(D.shortUrl(D.voteUrl()));
@@ -235,12 +235,49 @@ function Screen(host, opts = {}) {
       im.src = src; pic.querySelector('i').style.backgroundImage = `url("${src}")`; return;
     }
     vid.onerror = () => { novid.textContent = 'Видео не найдено: ' + (s.video.label || src); };
-    vid.src = src; vid.muted = !opts.sound; vid.currentTime = 0; vid.play().catch(() => {});
+    const tok = ++vtok;
+    D.media.url(src).then(u => { if (tok !== vtok) return; vid.src = u; vid.muted = !opts.sound; vid.currentTime = 0; vid.play().catch(() => {}); });
   }
+  let vtok = 0;
+
+  // ---- музыка номера (играет только экран со звуком) ----
+  let mSrc = null, mAct = null, mVol = 1, fadeT = 0, mtok = 0;
+  const fadeOut = (ms = 2500) => {
+    clearInterval(fadeT); if (mus.paused) return;
+    const v0 = mus.volume, t0 = performance.now();
+    fadeT = setInterval(() => { const k = (performance.now() - t0) / ms; if (k >= 1) { clearInterval(fadeT); mus.pause(); mus.volume = mVol; } else mus.volume = v0 * (1 - k); }, 50);
+  };
+  async function loadMusic(src) {
+    if (src === mSrc) return true;
+    const tok = ++mtok; mSrc = src; const u = await D.media.url(src); if (tok !== mtok) return false;
+    mus.src = u; mus.load(); return true;
+  }
+  async function mediaCmd(m) {
+    if (!opts.sound) return;
+    const el = m.kind === 'video' ? vid : mus;
+    if (m.kind === 'music') {
+      if (m.src && !(await loadMusic(m.src))) return;
+      if (m.act != null) mAct = m.act;
+      if (m.cmd !== 'fade') { clearInterval(fadeT); mus.volume = mVol; }
+    }
+    if (m.cmd === 'play') el.play().catch(e => bus.send({ t: 'mstat', err: 'Не получилось включить: нажми на экран (LED) один раз' }));
+    else if (m.cmd === 'pause') el.pause();
+    else if (m.cmd === 'toggle') el.paused ? el.play().catch(() => {}) : el.pause();
+    else if (m.cmd === 'restart') { el.currentTime = 0; el.play().catch(() => {}); }
+    else if (m.cmd === 'seek' && isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration - .2, m.at));
+    else if (m.cmd === 'fade') m.kind === 'music' ? fadeOut() : el.pause();
+    else if (m.cmd === 'vol') { mVol = m.v; mus.volume = m.v; }
+    stat();
+  }
+  const T = el => ({ cur: el.currentTime || 0, dur: isFinite(el.duration) ? el.duration : 0, playing: !el.paused && !el.ended });
+  function stat() { if (opts.sound) bus.send({ t: 'mstat', music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null }); }
+  if (opts.sound) setInterval(stat, 400);
+  mus.addEventListener('error', () => { if (mSrc) bus.send({ t: 'mstat', err: 'Музыка не найдена: ' + mSrc }); });
   vid.addEventListener('ended', () => { if (opts.reportVideoEnd) bus.send({ t: 'videoEnded' }); });
 
   function apply(s) {
     const p = cur || {}; cur = s;
+    if (opts.sound && !mus.paused && mAct != null && !(s.phase === 'break' && s.act === mAct)) fadeOut();
     st.classList.toggle('qr-on', !!s.qrBig);
     if (s.qrBig && !p.qrBig && snd()) Sfx.sparkle();
     if (s.fanfare) Sfx.setFanfare(s.fanfare);
@@ -261,7 +298,7 @@ function Screen(host, opts = {}) {
     if (snd() && s.phase === 'closed') Sfx.roll();
   }
   const o = {
-    apply, get state() { return cur; },
+    apply, media: mediaCmd, get state() { return cur; },
     sfx(name) { if (!opts.sound) return; if (name === 'confetti') return fx.burst(); if (name === 'stop') return Sfx.stopAll(); if (name === 'roll') { Sfx.stopRoll(); return Sfx.roll(); } Sfx[name]?.(); },
     frame(t, dt) {
       glow += (glowT - glow) * Math.min(1, dt * 2); glowT *= Math.pow(.6, dt);
