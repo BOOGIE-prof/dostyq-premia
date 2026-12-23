@@ -73,7 +73,7 @@ window.DOSTYQ_CONFIG = {
       nominees: [
         { name: 'Нуртас', photo: 'photos/crush-1.jpg' },
         { name: 'Адильжан', photo: 'photos/crush-2.jpg' },
-        { name: 'Жандарбек', photo: 'photos/crush-3.jpg' },
+        { name: 'Акназар', photo: 'photos/crush-3.jpg' },
         { name: 'Жастарбек', photo: 'photos/crush-4.jpg' }
       ] },
     { id: 'ubt', title: { ru: 'Чемпион ЕНТ', kz: 'ҰБТ чемпионы' },
