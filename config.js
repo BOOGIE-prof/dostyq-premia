@@ -49,7 +49,7 @@ window.DOSTYQ_CONFIG = {
   program: [
     { cls: '11 «Е»', kind: 'dance', music: 'music/11e-1.mp3' },
     { cls: '10 «Г»', kind: 'video' },
-    { cls: '10 «Г»', kind: 'dance' },
+    { cls: '10 «Г»', kind: 'dance', music: 'music/10g.mp3' },
     { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
     { cls: '11 «В»', kind: 'dance' },
     { cls: '11 «Ә»', kind: 'kvn' },
