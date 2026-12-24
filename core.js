@@ -84,12 +84,14 @@ function Phone(host, onVote, opts = {}) {
     let body;
     if (s.phase === 'voting' && !n.nominees.length) body = `<div class="msg">${STATUE}<h2>${esc(tr(n.title, lang))}</h2></div>`;
     else if (s.phase === 'voting') {
-      body = `<h2>${esc(tr(n.title, lang))}</h2><p class="hint">${my != null ? L.change : L.pick}</p>` + n.nominees.map((p, i) => `
+      body = `<h2>${esc(tr(n.title, lang))}</h2><p class="hint">${my != null ? L.change : L.pick}</p>` + n.nominees.map((p, i) => p.wide ? `
+        <button class="opt wide${my === i ? ' on' : ''}" data-i="${i}" type="button"><img class="wi" src="${esc(p.wide)}" alt="" loading="lazy">
+        <span class="wb"><b>${esc(p.name)}</b><span class="ck">${my === i ? '✓' : ''}</span></span></button>` : `
         <button class="opt${my === i ? ' on' : ''}" data-i="${i}" type="button"><span class="ph">${avatar(p)}</span>
         <span class="tx"><b>${esc(p.name)}</b><small>${esc(p.cls || '')}</small><em>${esc(tr(p.fact, lang))}</em></span>
         <span class="ck">${my === i ? '✓' : ''}</span></button>`).join('') + (my != null ? `<p class="ok">✓ ${L.voted}</p>` : '');
     } else if (s.phase === 'closed') body = `<div class="msg">${STATUE}<h2>${L.closed}</h2><p>${L.closedS}</p></div>`;
-    else if (s.phase === 'winner' && n.nominees.length) { const p = n.nominees[s.winner] || n.nominees[0]; body = `<div class="msg"><p class="lab">${L.win} · ${esc(tr(n.title, lang))}</p><span class="ph big">${avatar(p)}</span><h2 class="gold">${esc(p.name)}</h2><p>${esc(p.cls || '')}</p></div>`; }
+    else if (s.phase === 'winner' && n.nominees.length) { const p = n.nominees[s.winner] || n.nominees[0]; body = `<div class="msg"><p class="lab">${L.win} · ${esc(tr(n.title, lang))}</p>${p.wide ? `<img class="wi win" src="${esc(p.wide)}" alt="">` : `<span class="ph big">${avatar(p)}</span>`}<h2 class="gold">${esc(p.name)}</h2><p>${esc(p.cls || '')}</p></div>`; }
     else if (s.phase === 'intro' || s.phase === 'nominees') body = `<div class="msg">${STATUE}<p class="lab">${L.soon}</p><h2>${esc(tr(n.title, lang))}</h2><p>${L.soonS}</p></div>`;
     else body = `<div class="msg">${STATUE}<h2>${L.wait}</h2><p>${L.waitS}</p></div>`;
     host.innerHTML = `<header><span class="lg gold">DOSTYQ</span><span class="lang"><button type="button" data-l="kz" class="${lang === 'kz' ? 'on' : ''}">ҚАЗ</button><button type="button" data-l="ru" class="${lang === 'ru' ? 'on' : ''}">РУС</button></span></header><main>${body}</main>`;

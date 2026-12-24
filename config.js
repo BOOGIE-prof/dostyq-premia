@@ -29,11 +29,10 @@ window.DOSTYQ_CONFIG = {
 
   // СЦЕНАРИЙ — общий порядок концерта. Кнопка «Дальше» (Пробел) на пульте идёт ровно по нему.
   // Число = номер из программы ниже (1 = первый номер), слово = id номинации, 'finale' = финальная заставка.
-  // Номинации без номинантов (wallpaper) сюда не добавлены.
   order: [
     1, 'kosyak',
     2, 'punctual', 'design',
-    3, 'news',
+    3, 'news', 'wallpaper',
     4, 'crush',
     5, 'travel',
     6, 'fail', 'progress',
@@ -106,14 +105,14 @@ window.DOSTYQ_CONFIG = {
       ] },
     { id: 'design', title: { ru: 'Лучшее оформление', kz: 'Үздік безендіру' },
       nominees: [
-        { name: '10 «А»', photo: 'photos/design-1.jpg', full: 'full/design-1.jpg' },
-        { name: '11 «Ә»', photo: 'photos/design-2.jpg', full: 'full/design-2.jpg' },
-        { name: '11 «Е»', photo: 'photos/design-3.jpg', full: 'full/design-3.jpg' },
-        { name: '10 «Б»', photo: 'photos/design-4.jpg', full: 'full/design-4.jpg' },
-        { name: '10 «Г»', photo: 'photos/design-5.jpg', full: 'full/design-5.jpg' },
-        { name: '11 «Д»', photo: 'photos/design-6.jpg', full: 'full/design-6.jpg' },
-        { name: '11 «В»', photo: 'photos/design-7.jpg', full: 'full/design-7.jpg' },
-        { name: '11 «А»', photo: 'photos/design-8.jpg', full: 'full/design-8.jpg' }
+        { name: '10 «А»', photo: 'photos/design-1.jpg', full: 'full/design-1.jpg', wide: 'phone/design-1.jpg' },
+        { name: '11 «Ә»', photo: 'photos/design-2.jpg', full: 'full/design-2.jpg', wide: 'phone/design-2.jpg' },
+        { name: '11 «Е»', photo: 'photos/design-3.jpg', full: 'full/design-3.jpg', wide: 'phone/design-3.jpg' },
+        { name: '10 «Б»', photo: 'photos/design-4.jpg', full: 'full/design-4.jpg', wide: 'phone/design-4.jpg' },
+        { name: '10 «Г»', photo: 'photos/design-5.jpg', full: 'full/design-5.jpg', wide: 'phone/design-5.jpg' },
+        { name: '11 «Д»', photo: 'photos/design-6.jpg', full: 'full/design-6.jpg', wide: 'phone/design-6.jpg' },
+        { name: '11 «В»', photo: 'photos/design-7.jpg', full: 'full/design-7.jpg', wide: 'phone/design-7.jpg' },
+        { name: '11 «А»', photo: 'photos/design-8.jpg', full: 'full/design-8.jpg', wide: 'phone/design-8.jpg' }
       ] },
     { id: 'fail', title: { ru: 'Фиаско года', kz: 'Жыл фиаскосы' },
       nominees: [
@@ -143,7 +142,16 @@ window.DOSTYQ_CONFIG = {
         { name: 'Айша апай', photo: 'photos/teacher-7.jpg' }
       ] },
     { id: 'wallpaper', title: { ru: 'Заставка года', kz: 'Жылдың заставкасы' },
-      nominees: [] },
+      nominees: [
+        { name: '№ 1', photo: 'photos/wallpaper-1.jpg', full: 'full/wallpaper-1.jpg', wide: 'phone/wallpaper-1.jpg' },
+        { name: '№ 2', photo: 'photos/wallpaper-2.jpg', full: 'full/wallpaper-2.jpg', wide: 'phone/wallpaper-2.jpg' },
+        { name: '№ 3', photo: 'photos/wallpaper-3.jpg', full: 'full/wallpaper-3.jpg', wide: 'phone/wallpaper-3.jpg' },
+        { name: '№ 4', photo: 'photos/wallpaper-4.jpg', full: 'full/wallpaper-4.jpg', wide: 'phone/wallpaper-4.jpg' },
+        { name: '№ 5', photo: 'photos/wallpaper-5.jpg', full: 'full/wallpaper-5.jpg', wide: 'phone/wallpaper-5.jpg' },
+        { name: '№ 6', photo: 'photos/wallpaper-6.jpg', full: 'full/wallpaper-6.jpg', wide: 'phone/wallpaper-6.jpg' },
+        { name: '№ 7', photo: 'photos/wallpaper-7.jpg', full: 'full/wallpaper-7.jpg', wide: 'phone/wallpaper-7.jpg' },
+        { name: '№ 8', photo: 'photos/wallpaper-8.jpg', full: 'full/wallpaper-8.jpg', wide: 'phone/wallpaper-8.jpg' }
+      ] },
     { id: 'sport', title: { ru: 'Спортсмен года', kz: 'Жылдың спортшысы' },
       nominees: [
         { name: 'Алдияр', photo: 'photos/sport-1.jpg' },
