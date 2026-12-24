@@ -29,10 +29,10 @@ window.DOSTYQ_CONFIG = {
 
   // СЦЕНАРИЙ — общий порядок концерта. Кнопка «Дальше» (Пробел) на пульте идёт ровно по нему.
   // Число = номер из программы ниже (1 = первый номер), слово = id номинации, 'finale' = финальная заставка.
-  // Номинации без номинантов (design, wallpaper) сюда не добавлены.
+  // Номинации без номинантов (wallpaper) сюда не добавлены.
   order: [
     1, 'kosyak',
-    2, 'punctual',
+    2, 'punctual', 'design',
     3, 'news',
     4, 'crush',
     5, 'travel',
@@ -109,7 +109,9 @@ window.DOSTYQ_CONFIG = {
         { name: 'Анастасия', fact: { ru: 'Египет', kz: 'Египет' }, photo: 'photos/travel-4.jpg' }
       ] },
     { id: 'design', title: { ru: 'Лучшее оформление', kz: 'Үздік безендіру' },
-      nominees: [] },
+      nominees: [
+        { name: '10 «А»', photo: 'photos/design-1.jpg', full: 'full/design-1.jpg' }
+      ] },
     { id: 'fail', title: { ru: 'Фиаско года', kz: 'Жыл фиаскосы' },
       nominees: [
         { name: 'Олимпиада', photo: 'photos/fail-1.jpg' },
