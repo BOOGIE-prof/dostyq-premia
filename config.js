@@ -111,7 +111,8 @@ window.DOSTYQ_CONFIG = {
     { id: 'design', title: { ru: 'Лучшее оформление', kz: 'Үздік безендіру' },
       nominees: [
         { name: '10 «А»', photo: 'photos/design-1.jpg', full: 'full/design-1.jpg' },
-        { name: '11 «Ә»', photo: 'photos/design-2.jpg', full: 'full/design-2.jpg' }
+        { name: '11 «Ә»', photo: 'photos/design-2.jpg', full: 'full/design-2.jpg' },
+        { name: '11 «Е»', photo: 'photos/design-3.jpg', full: 'full/design-3.jpg' }
       ] },
     { id: 'fail', title: { ru: 'Фиаско года', kz: 'Жыл фиаскосы' },
       nominees: [
