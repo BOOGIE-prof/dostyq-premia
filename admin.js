@@ -4,7 +4,7 @@ const D = window.Dostyq, { C, NOMS, esc, store, bus, Sfx } = D;
 const DEMO = !!window.DOSTYQ_DEMO;
 const SEQ = ['intro', 'nominees', 'voting', 'closed', 'winner'];
 const KINDS = { show: ['Көрініс + би', 'Сценка + танец'], dance: ['Би', 'Танец'], video: ['Бейне', 'Видео'], scene: ['Көрініс', 'Сценка'], quiz: ['Викторина', 'Викторина'], kvn: ['КВН', 'КВН'], song: ['Ән', 'Песня'], game: ['Ойын', 'Игра'] };
-const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: a.cls + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()), music: a.music, video: a.video }; });
+const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: (a.ru || a.cls) + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()), music: a.music, video: a.video }; });
 // Общий сценарий: номера и номинации вперемешку (config.js → order)
 const ORDER = (C.order || []).map(x => {
   if (typeof x === 'number') return PROG[x - 1] ? { t: 'act', k: x - 1, ru: PROG[x - 1].ru } : null;
