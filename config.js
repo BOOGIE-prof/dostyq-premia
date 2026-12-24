@@ -39,24 +39,22 @@ window.DOSTYQ_CONFIG = {
     6, 'fail', 'progress',
     7, 'ubt', 'sport',
     8, 'loss',
-    9, 'dance',
-    10, 'teacher',
-    11, 'finale'
+    9, 'dance', 'teacher',
+    10, 'finale'
   ],
 
   // Концертная программа по порядку. На пульте — кнопки «Номер на сцене»; на экране покажется класс и жанр.
-  // music: 'music/act-2.mp3' — музыка номера (плеер на пульте); video: 'videos/act-9.mp4' — видео номера на весь экран
+  // music: 'music/10a.mp3' — музыка номера (плеер на пульте); video: 'videos/act-9.mp4' — видео номера на весь экран
   // kind: show (көрініс + би / сценка + танец), dance (би/танец), video (бейне/видео), scene (көрініс/сценка), quiz (викторина), kvn (КВН), song (ән/песня), game (ойын/игра)
   program: [
-    { cls: '10 «А»', kind: 'show', music: 'music/act-1.mp3' },
     { cls: '11 «Е»', kind: 'dance' },
-    { cls: '10 «В»', kind: 'song' },
+    { cls: '10 «Г»', kind: 'video' },
     { cls: '10 «Г»', kind: 'dance' },
     { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
     { cls: '11 «В»', kind: 'dance' },
     { cls: '11 «Ә»', kind: 'kvn' },
-    { cls: '10 «Г»', kind: 'video' },
-    { cls: '11 «Б»', kind: 'game' },
+    { cls: '10 «А»', kind: 'show', music: 'music/10a.mp3' },
+    { cls: '10 «В»', kind: 'song' },
     { cls: '11 «Е»', kind: 'dance' },
     { cls: '11 «Г» + 11 «Д»', kind: 'dance' }
   ],
