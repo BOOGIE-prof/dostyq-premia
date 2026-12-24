@@ -20,6 +20,7 @@ function makeBus() {
   };
 }
 const bus = makeBus();
+const VER = '12241917';
 
 // ---------- Облако (Firebase Firestore) для голосования с телефонов ----------
 let cloudP = null;
@@ -144,5 +145,5 @@ const media = {
   async clear() { blobs.forEach(u => URL.revokeObjectURL(u)); blobs.clear(); try { await caches.delete(MC); } catch (e) {} }
 };
 
-window.Dostyq = { C, NOMS, esc, tr, store, bus, cloud, Phone, initials, deviceId, voteUrl, shortUrl, qrSvg, STATUE, media };
+window.Dostyq = { VER, C, NOMS, esc, tr, store, bus, cloud, Phone, initials, deviceId, voteUrl, shortUrl, qrSvg, STATUE, media };
 })();

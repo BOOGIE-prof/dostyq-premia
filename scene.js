@@ -294,7 +294,7 @@ function Screen(host, opts = {}) {
     stat();
   }
   const T = el => ({ cur: el.currentTime || 0, dur: isFinite(el.duration) ? el.duration : 0, playing: !el.paused && !el.ended });
-  function stat() { if (opts.sound) bus.send({ t: 'mstat', music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null, bgm: { src: bSrc, name: bName, vol: bVol, ...T(bgm) } }); }
+  function stat() { if (opts.sound) bus.send({ t: 'mstat', ver: D.VER, music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null, bgm: { src: bSrc, name: bName, vol: bVol, ...T(bgm) } }); }
   if (opts.sound) setInterval(stat, 400);
   mus.addEventListener('error', () => { if (mSrc) bus.send({ t: 'mstat', err: 'Музыка не найдена: ' + mSrc }); });
   vid.addEventListener('ended', () => { if (opts.reportVideoEnd) bus.send({ t: 'videoEnded' }); });

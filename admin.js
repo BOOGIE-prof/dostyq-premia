@@ -30,6 +30,7 @@ app.innerHTML = `
   ${DEMO ? '' : '<button type="button" id="openScreen" class="btn gold-b">Открыть экран для LED ↗</button>'}
   <button type="button" id="mute" class="btn"></button>
 </header>
+<div class="oldscr" id="oldScr" style="display:none">⚠ Окно экрана (LED) открыто со старой версией сайта. Нажми в окне экрана <b>Ctrl + Shift + R</b> (или закрой его и открой заново кнопкой «Открыть экран для LED»). Иначе музыка может играть не та.</div>
 <div class="lay">
   <aside class="noms">${ORDER.length ? '<h3>Сценарий <button type="button" class="btn sm ghost" id="restart">С начала</button></h3><p class="muted">«Дальше» идёт по этому списку. Можно нажать на любой пункт.</p><ol id="progList" class="prog"></ol>' : ''}
     <h3>Номинации</h3><ol id="nomList"></ol>
@@ -181,6 +182,12 @@ function tickBgm() {
   $('bNow').innerHTML = bs.src ? `<span class="${on ? 'live-b' : ''}">${on ? '● Играет' : 'Пауза'}</span> ${esc(bs.name || '')}` : '<span class="muted">Сейчас тишина</span>';
   const b = $('bBar'); b.querySelector('i').style.width = (bs.dur ? bs.cur / bs.dur * 100 : 0) + '%'; b.querySelector('span').textContent = bs.src ? `${fmt(bs.cur)} / ${bs.dur ? fmt(bs.dur) : '–:––'}` : '';
 }
+let oldScr = false;
+bus.on(m => {
+  if (m.t !== 'mstat' || m.err) return; const o = m.ver !== D.VER;
+  if (o) bus.send({ t: 'adminVer', v: D.VER });
+  if (o !== oldScr) { oldScr = o; $('oldScr').style.display = o ? '' : 'none'; }
+});
 bus.on(m => {
   if (m.t === 'bgmEnded' && m.src === bs.src) { if ($('bAuto').checked) bPlayIdx(bIdx() + 1); return; }
   if (m.t !== 'mstat' || !m.bgm) return;
