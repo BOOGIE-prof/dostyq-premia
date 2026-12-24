@@ -56,7 +56,7 @@ window.DOSTYQ_CONFIG = {
     { cls: '10 «А»', kind: 'show', music: 'music/10a.mp3' },
     { cls: '10 «В»', kind: 'song', music: 'music/10v.mp3' },
     { cls: '11 «Е»', kind: 'dance', music: 'music/11e-2.mp3' },
-    { cls: '11-сыныптар', ru: '11 классы (общий)', kind: 'dance' }
+    { cls: '11-сыныптар', ru: '11 классы (общий)', kind: 'dance', music: 'music/11k.mp3' }
   ],
 
   nominations: [
