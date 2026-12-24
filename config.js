@@ -116,7 +116,8 @@ window.DOSTYQ_CONFIG = {
         { name: '10 «Б»', photo: 'photos/design-4.jpg', full: 'full/design-4.jpg' },
         { name: '10 «Г»', photo: 'photos/design-5.jpg', full: 'full/design-5.jpg' },
         { name: '11 «Д»', photo: 'photos/design-6.jpg', full: 'full/design-6.jpg' },
-        { name: '11 «В»', photo: 'photos/design-7.jpg', full: 'full/design-7.jpg' }
+        { name: '11 «В»', photo: 'photos/design-7.jpg', full: 'full/design-7.jpg' },
+        { name: '11 «А»', photo: 'photos/design-8.jpg', full: 'full/design-8.jpg' }
       ] },
     { id: 'fail', title: { ru: 'Фиаско года', kz: 'Жыл фиаскосы' },
       nominees: [
