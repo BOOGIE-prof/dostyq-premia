@@ -47,7 +47,7 @@ window.DOSTYQ_CONFIG = {
   // music: 'music/10a.mp3' — музыка номера (плеер на пульте); video: 'videos/act-9.mp4' — видео номера на весь экран
   // kind: show (көрініс + би / сценка + танец), dance (би/танец), video (бейне/видео), scene (көрініс/сценка), quiz (викторина), kvn (КВН), song (ән/песня), game (ойын/игра)
   program: [
-    { cls: '11 «Е»', kind: 'dance' },
+    { cls: '11 «Е»', kind: 'dance', music: 'music/11e-1.mp3' },
     { cls: '10 «Г»', kind: 'video' },
     { cls: '10 «Г»', kind: 'dance' },
     { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
