@@ -107,10 +107,11 @@ function Phone(host, onVote, opts = {}) {
 }
 
 // ---------- Музыка и видео: сохранение в браузере, чтобы на концерте играло без интернета ----------
-const MC = 'dostyq-media-v1', blobs = new Map();
+const MC = 'dostyq-media-v1', LC = 'dostyq-bgm-local', blobs = new Map();
 const mediaList = () => {
   const l = [];
   (C.program || []).forEach(a => { a.music && l.push(a.music); a.video && l.push(a.video); });
+  (C.bgm || []).forEach(t => t.src && l.push(t.src));
   NOMS.forEach(n => { n.video && l.push(n.video); n.nominees.forEach(p => p.video && l.push(p.video)); });
   return [...new Set(l)];
 };
@@ -120,7 +121,19 @@ const media = {
   async url(src) {
     if (!src) return src; if (blobs.has(src)) return blobs.get(src);
     try { const r = await (await openMC()).match(src); if (r) { const u = URL.createObjectURL(await r.blob()); blobs.set(src, u); return u; } } catch (e) {}
+    try { const r = await (await caches.open(LC)).match(src); if (r) { const u = URL.createObjectURL(await r.blob()); blobs.set(src, u); return u; } } catch (e) {}
     return src;
+  },
+  // Фоновая музыка, добавленная с этого ноутбука (хранится отдельно, «Очистить» её не трогает)
+  localList: () => store.get('dostyq-bgm-local', []),
+  async addLocal(file) {
+    const id = 'local-bgm/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await (await caches.open(LC)).put(id, new Response(file, { headers: { 'Content-Type': file.type || 'audio/mpeg' } }));
+    const l = media.localList(); l.push({ src: id, name: file.name.replace(/\.[^.]+$/, '') }); store.set('dostyq-bgm-local', l); return id;
+  },
+  async removeLocal(src) {
+    try { await (await caches.open(LC)).delete(src); } catch (e) {}
+    store.set('dostyq-bgm-local', media.localList().filter(t => t.src !== src));
   },
   async has(src) { try { return !!(await (await openMC()).match(src)); } catch (e) { return false; } },
   async save(src) {

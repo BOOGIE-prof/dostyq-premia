@@ -56,16 +56,22 @@ app.innerHTML = `
       <button type="button" class="btn sm ghost" id="reset">Сбросить голоса этой номинации</button>
     </div>
     <div class="panel"><h3>Видео и фото на экран</h3><div id="vids"></div></div>
-    <div class="panel"><h3>Звуки</h3><div class="sfx">
-      <button type="button" class="btn" data-sfx="fanfare">Фанфары</button><button type="button" class="btn" data-sfx="bells">Бубенцы</button>
-      <button type="button" class="btn" data-sfx="roll">Барабанная дробь</button><button type="button" class="btn" data-sfx="crash">Тарелка</button>
-      <button type="button" class="btn" data-sfx="applause">Аплодисменты</button><button type="button" class="btn" data-sfx="sparkle">Блёстки</button>
-      <button type="button" class="btn" data-sfx="confetti">Конфетти</button><button type="button" class="btn" data-sfx="stop">Стоп звук</button></div>
-      <p class="muted">Звуки номинаций играют сами: фанфары, бубенцы, дробь перед победителем, тарелка и аплодисменты.</p></div>
     <div class="panel" id="dlPanel"><h3>Музыка и видео без интернета</h3><p class="muted" id="dlInfo">Проверяю…</p>
       <button type="button" class="btn wide gold-b" id="dlAll">⬇ Скачать всё заранее</button><button type="button" class="btn sm ghost" id="dlClear">Очистить и скачать заново</button></div>
     <div class="panel" id="cloudPanel"></div>
   </section>
+  <section class="music"><div class="panel bgmp">
+    <h3>Фоновая музыка</h3>
+    <div class="bnow" id="bNow"></div>
+    <div class="prog-bar" id="bBar"><i></i><span></span></div>
+    <div class="brow"><button type="button" class="btn big gold-b" id="bPlay"></button><button type="button" class="btn" id="bNext" title="Следующий трек">⏭</button></div>
+    <button type="button" class="btn wide" id="bFade">🔉 Плавно убрать</button>
+    <label class="vol">Громкость<input type="range" id="bVol" min="0" max="1" step="0.05" value="0.6"></label>
+    <label class="chk"><input type="checkbox" id="bAuto" checked> Дальше по списку, по кругу</label>
+    <ol class="blist" id="bList"></ol>
+    <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
+    <p class="muted">Нажми на трек, и он заиграет на экране (LED). Когда включается музыка или видео номера, фон сам плавно затихает. Звуки номинаций (фанфары, дробь) играют сами поверх фона.</p>
+  </div></section>
 </div>`;
 
 const $ = id => document.getElementById(id);
@@ -158,6 +164,30 @@ function tickAct() {
 }
 bus.on(m => { if (m.t !== 'mstat') return; if (m.err) { mErr = m.err; drawAct(); return; } const was = ms.music?.playing; ms = m; if (mErr && m.music?.playing) { mErr = ''; drawAct(); } else tickAct(); if (was !== m.music?.playing) draw(); });
 
+// ---------- Фоновая музыка ----------
+let bs = {};
+const bTracks = () => [...(C.bgm || []).map(t => ({ src: t.src, name: t.name || t.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList().map(t => ({ ...t, local: true }))];
+function bPlayIdx(k) { const l = bTracks(); if (!l.length) return; const t = l[(k + l.length) % l.length]; Sfx.init(); sendMedia({ kind: 'bgm', cmd: 'play', src: t.src, name: t.name }); bs = { ...bs, src: t.src, name: t.name }; drawBgm(); }
+const bIdx = () => bTracks().findIndex(t => t.src === bs.src);
+function drawBgm() {
+  const l = bTracks();
+  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src && bs.playing ? '♪' : '▶'}</span><span class="bn">${esc(t.name)}</span></button>${t.local ? `<button type="button" class="bx" data-bdel="${esc(t.src)}" title="Убрать из списка">×</button>` : ''}</li>`).join('')
+    : '<li class="empty">Пока нет треков. Добавь музыку с ноутбука кнопкой ниже или пришли файлы.</li>';
+  tickBgm();
+}
+function tickBgm() {
+  const on = bs.src && bs.playing;
+  $('bPlay').textContent = on ? '⏸ Пауза' : bs.src && bs.cur > 0 ? '▶ Продолжить' : '▶ Включить фон';
+  $('bNow').innerHTML = bs.src ? `<span class="${on ? 'live-b' : ''}">${on ? '● Играет' : 'Пауза'}</span> ${esc(bs.name || '')}` : '<span class="muted">Сейчас тишина</span>';
+  const b = $('bBar'); b.querySelector('i').style.width = (bs.dur ? bs.cur / bs.dur * 100 : 0) + '%'; b.querySelector('span').textContent = bs.src ? `${fmt(bs.cur)} / ${bs.dur ? fmt(bs.dur) : '–:––'}` : '';
+}
+bus.on(m => {
+  if (m.t === 'bgmEnded' && m.src === bs.src) { if ($('bAuto').checked) bPlayIdx(bIdx() + 1); return; }
+  if (m.t !== 'mstat' || !m.bgm) return;
+  const was = [bs.src, bs.playing]; bs = m.bgm.src ? m.bgm : { ...bs, playing: false, cur: 0, dur: 0, src: m.bgm.src };
+  if (was[0] !== bs.src || was[1] !== bs.playing) drawBgm(); else tickBgm();
+});
+
 // ---------- Скачать всё заранее ----------
 async function dlStatus() {
   const l = D.media.list(); let have = 0; for (const f of l) if (await D.media.has(f)) have++;
@@ -197,7 +227,7 @@ function draw() {
     + (ps.length ? `<p class="muted">Фото на весь экран:</p>` + ps.map(([src, l]) => `<button type="button" class="btn wide${src === curSrc ? ' gold-b' : ''}" data-img="${esc(src)}" data-lab="${esc(l)}">🖼 ${esc(l)}</button>`).join('') : '')
     + (!vs.length && !ps.length ? '<p class="muted">У этой номинации нет видео и фото.</p>' : '')
     + (st.phase === 'video' ? `<button type="button" class="btn wide gold-b" id="stopVid">■ ${st.video?.img ? 'Убрать фото' : 'Остановить видео'} и вернуться</button>` : '');
-  drawBars(); drawCloud(); drawAct();
+  drawBars(); drawCloud(); drawAct(); if (!drawBgm.done) { drawBgm.done = 1; drawBgm(); }
 }
 function drawBars() {
   const c = counts(), tot = c.reduce((a, b) => a + b, 0), L = leader(), pick = picks[nomId()] ?? L.idx;
@@ -257,6 +287,11 @@ app.addEventListener('click', e => {
   else if (b.id === 'vAct') { const a = PROG[curAct()]; if (st.phase === 'video') next(); else set({ phase: 'video', video: { src: a.video, label: a.ru }, ret: { phase: st.phase, nom: st.nom, winner: st.winner, act: st.act, breakText: st.breakText, breakSub: st.breakSub, fin: false } }); }
   else if (b.id === 'vToggle') sendMedia({ kind: 'video', cmd: 'toggle' });
   else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
+  else if (b.dataset.bgm) bPlayIdx(+b.dataset.bgm);
+  else if (b.dataset.bdel) { if (confirm('Убрать этот трек из списка?')) { if (b.dataset.bdel === bs.src) sendMedia({ kind: 'bgm', cmd: 'stop' }); D.media.removeLocal(b.dataset.bdel).then(drawBgm); } }
+  else if (b.id === 'bPlay') { Sfx.init(); if (!bs.src) bPlayIdx(0); else sendMedia({ kind: 'bgm', cmd: 'toggle' }); }
+  else if (b.id === 'bNext') bPlayIdx(bIdx() + 1);
+  else if (b.id === 'bFade') sendMedia({ kind: 'bgm', cmd: 'fade' });
   else if (b.id === 'dlAll') { b.disabled = true; dlAll().finally(() => b.disabled = false); }
   else if (b.id === 'dlClear') { if (confirm('Удалить сохранённые файлы и скачать заново?')) D.media.clear().then(dlAll); }
   else if (b.id === 'restart') { if (confirm('Начать сценарий с начала? Голоса не удалятся.')) set({ step: -1, phase: 'lobby', lastAct: -1, act: -1 }); }
@@ -278,8 +313,14 @@ async function resetCloud() {
   const { fs, db } = cl, q = await fs.getDocs(fs.query(fs.collection(db, 'votes'), fs.where('nom', '==', nomId())));
   q.forEach(d => fs.deleteDoc(d.ref));
 }
-app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); });
+app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'bVol') sendMedia({ kind: 'bgm', cmd: 'vol', v: +e.target.value }); });
+app.addEventListener('change', async e => {
+  if (e.target.id !== 'bAdd') return; const fs = [...e.target.files]; e.target.value = '';
+  for (const f of fs) { try { await D.media.addLocal(f); } catch (err) { alert('Не получилось добавить ' + f.name); } }
+  drawBgm();
+});
 app.addEventListener('pointerdown', e => {
+  const bb = e.target.closest('#bBar'); if (bb && bs.dur) { const r = bb.getBoundingClientRect(); sendMedia({ kind: 'bgm', cmd: 'seek', at: (e.clientX - r.left) / r.width * bs.dur }); return; }
   const b = e.target.closest('#mBar,#vBar'); if (!b) return; const t = b.id === 'mBar' ? ms.music : ms.video; if (!t?.dur) return;
   const r = b.getBoundingClientRect(); sendMedia({ kind: b.id === 'mBar' ? 'music' : 'video', cmd: 'seek', at: (e.clientX - r.left) / r.width * t.dur });
 });

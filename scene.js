@@ -173,9 +173,9 @@ function Screen(host, opts = {}) {
   host.classList.add('sc-host');
   host.innerHTML = `<div class="stage" data-phase="lobby"><canvas class="bg"></canvas><div class="content"></div>
     <button type="button" class="qr-corner" aria-label="Показать QR на весь экран"></button><canvas class="fx"></canvas>
-    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div><audio class="mus" preload="auto"></audio></div>`;
+    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div><audio class="mus" preload="auto"></audio><audio class="bgm" preload="auto"></audio></div>`;
   const st = host.querySelector('.stage'), ct = st.querySelector('.content'), bg = st.querySelector('.bg'), fxc = st.querySelector('.fx');
-  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), mus = st.querySelector('audio.mus'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
+  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), mus = st.querySelector('audio.mus'), bgm = st.querySelector('audio.bgm'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
   const drawBg = glBg(bg), fx = confetti(fxc), snd = () => opts.sound && !Sfx.muted;
   let cur = null, tm = 0, glow = 0, glowT = 0;
   const QR = D.qrSvg(D.voteUrl()), URL_T = esc(D.shortUrl(D.voteUrl()));
@@ -234,6 +234,7 @@ function Screen(host, opts = {}) {
       const im = pic.querySelector('img'); im.onerror = () => { novid.textContent = 'Фото не найдено: ' + (s.video.label || src); };
       im.src = src; pic.querySelector('i').style.backgroundImage = `url("${src}")`; return;
     }
+    if (opts.sound && !bgm.paused) bFade(1500);
     vid.onerror = () => { novid.textContent = 'Видео не найдено: ' + (s.video.label || src); };
     const tok = ++vtok;
     D.media.url(src).then(u => { if (tok !== vtok) return; vid.src = u; vid.muted = !opts.sound; vid.currentTime = 0; vid.play().catch(() => {}); });
@@ -252,8 +253,31 @@ function Screen(host, opts = {}) {
     const tok = ++mtok; mSrc = src; const u = await D.media.url(src); if (tok !== mtok) return false;
     mus.src = u; mus.load(); return true;
   }
+  // ---- фоновая музыка (пауза, выходы на сцену, ожидание) ----
+  let bSrc = null, bName = '', bVol = .6, bT = 0, btok = 0, bDuck = false;
+  const bRamp = (to, ms, then) => {
+    clearInterval(bT); const v0 = bgm.volume, t0 = performance.now();
+    bT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); bgm.volume = Math.max(0, Math.min(1, v0 + (to - v0) * k)); if (k >= 1) { clearInterval(bT); then && then(); } }, 40);
+  };
+  const bFade = (ms = 3000) => { if (bgm.paused) return; bRamp(0, ms, () => { bgm.pause(); bgm.volume = bVol; }); };
+  async function bgmCmd(m) {
+    if (m.cmd === 'play' && m.src) {
+      const tok = ++btok; bSrc = m.src; bName = m.name || ''; const u = await D.media.url(m.src); if (tok !== btok) return;
+      bgm.src = u; bgm.volume = 0; bgm.play().then(() => bRamp(bVol, 1200)).catch(() => bus.send({ t: 'mstat', err: 'Не получилось включить фоновую музыку: нажми на экран (LED) один раз' }));
+    } else if (m.cmd === 'toggle') { if (bgm.paused) { if (bgm.src) { bgm.volume = 0; bgm.play().then(() => bRamp(bVol, 800)).catch(() => {}); } } else bRamp(0, 600, () => { bgm.pause(); bgm.volume = bVol; }); }
+    else if (m.cmd === 'fade') bFade();
+    else if (m.cmd === 'stop') { clearInterval(bT); bgm.pause(); bgm.removeAttribute('src'); bgm.load(); bSrc = null; bName = ''; }
+    else if (m.cmd === 'seek' && isFinite(bgm.duration)) bgm.currentTime = Math.max(0, Math.min(bgm.duration - .2, m.at));
+    else if (m.cmd === 'vol') { bVol = m.v; clearInterval(bT); bgm.volume = m.v; }
+    stat();
+  }
+  bgm.addEventListener('ended', () => bus.send({ t: 'bgmEnded', src: bSrc }));
+  bgm.addEventListener('error', () => { if (bSrc) bus.send({ t: 'mstat', err: 'Фоновая музыка не найдена: ' + (bName || bSrc) }); });
+
   async function mediaCmd(m) {
     if (!opts.sound) return;
+    if (m.kind === 'bgm') return bgmCmd(m);
+    if ((m.cmd === 'play' || m.cmd === 'restart' || m.cmd === 'toggle' && (m.kind === 'video' ? vid : mus).paused) && !bgm.paused) bFade(1500);
     const el = m.kind === 'video' ? vid : mus;
     if (m.kind === 'music') {
       if (m.src && !(await loadMusic(m.src))) return;
@@ -270,7 +294,7 @@ function Screen(host, opts = {}) {
     stat();
   }
   const T = el => ({ cur: el.currentTime || 0, dur: isFinite(el.duration) ? el.duration : 0, playing: !el.paused && !el.ended });
-  function stat() { if (opts.sound) bus.send({ t: 'mstat', music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null }); }
+  function stat() { if (opts.sound) bus.send({ t: 'mstat', music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null, bgm: { src: bSrc, name: bName, vol: bVol, ...T(bgm) } }); }
   if (opts.sound) setInterval(stat, 400);
   mus.addEventListener('error', () => { if (mSrc) bus.send({ t: 'mstat', err: 'Музыка не найдена: ' + mSrc }); });
   vid.addEventListener('ended', () => { if (opts.reportVideoEnd) bus.send({ t: 'videoEnded' }); });
