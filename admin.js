@@ -4,7 +4,7 @@ const D = window.Dostyq, { C, NOMS, esc, store, bus, Sfx } = D;
 const DEMO = !!window.DOSTYQ_DEMO;
 const SEQ = ['intro', 'nominees', 'voting', 'closed', 'winner'];
 const KINDS = { show: ['Көрініс + би', 'Сценка + танец'], dance: ['Би', 'Танец'], video: ['Бейне', 'Видео'], scene: ['Көрініс', 'Сценка'], quiz: ['Викторина', 'Викторина'], kvn: ['КВН', 'КВН'], song: ['Ән', 'Песня'], game: ['Ойын', 'Игра'] };
-const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: (a.ru || a.cls) + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()), music: a.music, video: a.video }; });
+const PROG = (C.program || []).map(a => { const k = KINDS[a.kind] || [a.kind || '', a.kind || '']; return { text: a.cls, sub: k[0] === k[1] ? k[0] : k[0] + ' · ' + k[1], ru: (a.ru || a.cls) + ' — ' + (k[1] === k[1].toUpperCase() ? k[1] : k[1].toLowerCase()), music: a.music, video: a.video, kind: a.kind, pads: a.pads || [] }; });
 // Общий сценарий: номера и номинации вперемешку (config.js → order)
 const ORDER = (C.order || []).map(x => {
   if (typeof x === 'number') return PROG[x - 1] ? { t: 'act', k: x - 1, ru: PROG[x - 1].ru } : null;
@@ -152,16 +152,34 @@ function drawAct() {
        <label class="vol">Громкость<input type="range" id="mVol" min="0" max="1" step="0.05" value="${ms.music.vol ?? 1}"></label></div>
        <div class="prog-bar" id="mBar"><i></i><span></span></div>` : '')
     + (a.video ? `<div class="mrow"><button type="button" class="btn big${vplay ? '' : ' gold-b'}" id="vAct">${vplay ? '■ Убрать видео с экрана' : '▶ Видео номера на весь экран'}</button>${vplay ? '<button type="button" class="btn" id="vToggle">⏯ Пауза / дальше</button><button type="button" class="btn" id="vRe">⟲ С начала</button>' : ''}</div>${vplay ? '<div class="prog-bar" id="vBar"><i></i><span></span></div>' : ''}` : '')
-    + (!a.music && !a.video ? '<p class="muted">У этого номера нет музыки и видео. Пришли файл, и я добавлю.</p>' : '')
+    + (hasPads(k) ? padsHtml(k) : '')
+    + (!a.music && !a.video && !hasPads(k) ? '<p class="muted">У этого номера нет музыки и видео. Пришли файл, и я добавлю.</p>' : '')
     + (mErr ? `<p class="warn">${esc(mErr)}</p>` : '') + (a.music && !DEMO ? '<p class="muted">Музыка играет из окна экрана (LED). Если пульт не видит экран, открой его кнопкой вверху.</p>' : '');
   tickAct();
+}
+// ---------- Пульт КВН: отбивки и музыка, только на своём номере ----------
+const padKey = k => 'dostyq-pads-' + k;
+const hasPads = k => PROG[k].kind === 'kvn' || PROG[k].pads.length > 0;
+const padList = k => [...PROG[k].pads.map(p => ({ src: p.src, name: p.name || p.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList(padKey(k)).map(p => ({ ...p, local: true }))];
+function padsHtml(k) {
+  const l = padList(k);
+  return `<div class="pads"><div class="pads-h"><b>🎛 Пульт КВН — отбивки и музыка</b><span class="muted">Клавиши 1–9 на клавиатуре тоже включают</span></div>
+    <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${esc(p.name)}</span><i></i></button>${p.local ? `<button type="button" class="px" data-pdel="${esc(p.src)}" title="Убрать">×</button>` : ''}</div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
+    <div class="mrow"><button type="button" class="btn big" id="pStop">■ Стоп</button><button type="button" class="btn" id="pFade">🔉 Плавно убрать</button>
+      <label class="btn addb">+ Добавить с ноутбука<input type="file" id="padAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
+      <label class="vol">Громкость<input type="range" id="pVol" min="0" max="1" step="0.05" value="${ms.pad?.vol ?? 1}"></label></div></div>`;
+}
+function padPlay(i) { const k = curAct(); if (k < 0 || !hasPads(k)) return; const p = padList(k)[i]; if (!p) return; Sfx.init(); sendMedia({ kind: 'pad', cmd: 'play', src: p.src }); }
+function tickPads() {
+  const k = curAct(); if (k < 0 || !hasPads(k)) return; const l = padList(k), t = ms.pad || {};
+  document.querySelectorAll('.pbtn').forEach(b => { const p = l[+b.dataset.pad], on = p && t.src === p.src && t.playing; b.classList.toggle('on', !!on); b.querySelector('i').style.width = on && t.dur ? t.cur / t.dur * 100 + '%' : '0'; });
 }
 function tickAct() {
   const k = curAct(); if (k < 0) return; const a = PROG[k];
   const m = ms.music?.src === a.music ? ms.music : { cur: 0, dur: 0, playing: false };
   if ($('mPlay')) $('mPlay').textContent = m.playing ? '⏸ Пауза' : m.cur > 0 ? '▶ Продолжить музыку' : '▶ Включить музыку';
   const bar = (id, t) => { const b = $(id); if (!b) return; b.querySelector('i').style.width = (t.dur ? t.cur / t.dur * 100 : 0) + '%'; b.querySelector('span').textContent = `${fmt(t.cur)} / ${t.dur ? fmt(t.dur) : '–:––'}`; };
-  bar('mBar', m); if (ms.video) bar('vBar', ms.video);
+  bar('mBar', m); if (ms.video) bar('vBar', ms.video); tickPads();
 }
 bus.on(m => { if (m.t !== 'mstat') return; if (m.err) { mErr = m.err; drawAct(); return; } const was = ms.music?.playing; ms = m; if (mErr && m.music?.playing) { mErr = ''; drawAct(); } else tickAct(); if (was !== m.music?.playing) draw(); });
 
@@ -294,6 +312,10 @@ app.addEventListener('click', e => {
   else if (b.id === 'vAct') { const a = PROG[curAct()]; if (st.phase === 'video') next(); else set({ phase: 'video', video: { src: a.video, label: a.ru }, ret: { phase: st.phase, nom: st.nom, winner: st.winner, act: st.act, breakText: st.breakText, breakSub: st.breakSub, fin: false } }); }
   else if (b.id === 'vToggle') sendMedia({ kind: 'video', cmd: 'toggle' });
   else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
+  else if (b.dataset.pad) padPlay(+b.dataset.pad);
+  else if (b.dataset.pdel) { if (confirm('Убрать эту отбивку из списка?')) D.media.removeLocal(b.dataset.pdel, padKey(curAct())).then(drawAct); }
+  else if (b.id === 'pStop') sendMedia({ kind: 'pad', cmd: 'stop' });
+  else if (b.id === 'pFade') sendMedia({ kind: 'pad', cmd: 'fade' });
   else if (b.dataset.bgm) bPlayIdx(+b.dataset.bgm);
   else if (b.dataset.bdel) { if (confirm('Убрать этот трек из списка?')) { if (b.dataset.bdel === bs.src) sendMedia({ kind: 'bgm', cmd: 'stop' }); D.media.removeLocal(b.dataset.bdel).then(drawBgm); } }
   else if (b.id === 'bPlay') { Sfx.init(); if (!bs.src) bPlayIdx(0); else sendMedia({ kind: 'bgm', cmd: 'toggle' }); }
@@ -320,8 +342,9 @@ async function resetCloud() {
   const { fs, db } = cl, q = await fs.getDocs(fs.query(fs.collection(db, 'votes'), fs.where('nom', '==', nomId())));
   q.forEach(d => fs.deleteDoc(d.ref));
 }
-app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'bVol') sendMedia({ kind: 'bgm', cmd: 'vol', v: +e.target.value }); });
+app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'bVol') sendMedia({ kind: 'bgm', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'pVol') sendMedia({ kind: 'pad', cmd: 'vol', v: +e.target.value }); });
 app.addEventListener('change', async e => {
+  if (e.target.id === 'padAdd') { const k = curAct(), fs = [...e.target.files]; e.target.value = ''; for (const f of fs) { try { await D.media.addLocal(f, padKey(k)); } catch (err) { alert('Не получилось добавить ' + f.name); } } drawAct(); return; }
   if (e.target.id !== 'bAdd') return; const fs = [...e.target.files]; e.target.value = '';
   for (const f of fs) { try { await D.media.addLocal(f); } catch (err) { alert('Не получилось добавить ' + f.name); } }
   drawBgm();
@@ -334,6 +357,7 @@ app.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
   if (e.code === 'Space' || e.key === 'ArrowRight') { e.preventDefault(); Sfx.init(); next(); }
+  if (/^[1-9]$/.test(e.key) && curAct() >= 0 && hasPads(curAct())) { e.preventDefault(); padPlay(+e.key - 1); }
 });
 
 // Проверка: все ли фото и видео на месте

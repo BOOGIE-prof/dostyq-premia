@@ -89,3 +89,15 @@ kbd{font:600 11px var(--sans);padding:2px 6px;border-radius:6px;border:1px solid
 .addb{display:block;text-align:center;border-style:dashed}
 .lay{max-width:1760px}.prevwrap{max-width:760px}
 .oldscr{margin:12px 14px 0;padding:12px 16px;border-radius:12px;background:#7a1f1f;border:1px solid #ffb4a0;color:#fff;font-weight:600}
+/* ---- Пульт КВН ---- */
+.pads{margin-top:14px;padding:14px;border-radius:14px;border:1px solid rgba(226,184,92,.45);background:rgba(0,0,0,.28)}
+.pads-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-size:16px}.pads-h .muted{margin:0}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pcell{position:relative}
+.pbtn{position:relative;overflow:hidden;width:100%;min-height:66px;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid rgba(226,184,92,.35);background:linear-gradient(180deg,rgba(120,20,26,.6),rgba(40,5,9,.7));color:#f6e9d0;font:700 14px var(--sans);cursor:pointer}
+.pbtn:active{transform:scale(.97)}.pbtn.on{background:var(--gold-grad);color:#3a0308;border-color:transparent}
+.pbtn .pk{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;background:rgba(0,0,0,.35);color:#e2b85c}.pbtn.on .pk{background:#3a0308}
+.pbtn .pn{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;position:relative}
+.pbtn i{position:absolute;left:0;bottom:0;height:4px;background:#3a0308;opacity:.6}
+.px{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#ddd;font-size:14px;line-height:1;cursor:pointer}
+.pads .addb{border-style:dashed}

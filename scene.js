@@ -173,9 +173,9 @@ function Screen(host, opts = {}) {
   host.classList.add('sc-host');
   host.innerHTML = `<div class="stage" data-phase="lobby"><canvas class="bg"></canvas><div class="content"></div>
     <button type="button" class="qr-corner" aria-label="Показать QR на весь экран"></button><canvas class="fx"></canvas>
-    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div><audio class="mus" preload="auto"></audio><audio class="bgm" preload="auto"></audio></div>`;
+    <div class="qr-big" aria-hidden="true"></div><div class="vid"><video playsinline preload="auto"></video><div class="pic"><i></i><img alt=""></div><div class="novid"></div></div><audio class="mus" preload="auto"></audio><audio class="bgm" preload="auto"></audio><audio class="pad" preload="auto"></audio></div>`;
   const st = host.querySelector('.stage'), ct = st.querySelector('.content'), bg = st.querySelector('.bg'), fxc = st.querySelector('.fx');
-  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), mus = st.querySelector('audio.mus'), bgm = st.querySelector('audio.bgm'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
+  const qc = st.querySelector('.qr-corner'), qb = st.querySelector('.qr-big'), vid = st.querySelector('video'), mus = st.querySelector('audio.mus'), bgm = st.querySelector('audio.bgm'), pad = st.querySelector('audio.pad'), pic = st.querySelector('.pic'), novid = st.querySelector('.novid');
   const drawBg = glBg(bg), fx = confetti(fxc), snd = () => opts.sound && !Sfx.muted;
   let cur = null, tm = 0, glow = 0, glowT = 0;
   const QR = D.qrSvg(D.voteUrl()), URL_T = esc(D.shortUrl(D.voteUrl()));
@@ -274,9 +274,24 @@ function Screen(host, opts = {}) {
   bgm.addEventListener('ended', () => bus.send({ t: 'bgmEnded', src: bSrc }));
   bgm.addEventListener('error', () => { if (bSrc) bus.send({ t: 'mstat', err: 'Фоновая музыка не найдена: ' + (bName || bSrc) }); });
 
+  // ---- отбивки (пульт КВН): мгновенно, каждая с начала ----
+  let pSrc = null, pVol = 1, pT = 0, ptok = 0;
+  async function padCmd(m) {
+    if (m.cmd === 'play' && m.src) {
+      clearInterval(pT); const tok = ++ptok; pSrc = m.src; const u = await D.media.url(m.src); if (tok !== ptok) return;
+      if (!bgm.paused) bFade(800);
+      pad.src = u; pad.volume = pVol; pad.currentTime = 0; pad.play().catch(() => bus.send({ t: 'mstat', err: 'Не получилось включить: нажми на экран (LED) один раз' }));
+    } else if (m.cmd === 'stop') { clearInterval(pT); pad.pause(); pSrc = null; }
+    else if (m.cmd === 'fade') { if (pad.paused) return; clearInterval(pT); const v0 = pad.volume, t0 = performance.now(); pT = setInterval(() => { const k = (performance.now() - t0) / 2000; if (k >= 1) { clearInterval(pT); pad.pause(); pad.volume = pVol; pSrc = null; } else pad.volume = v0 * (1 - k); }, 40); }
+    else if (m.cmd === 'vol') { pVol = m.v; clearInterval(pT); pad.volume = m.v; }
+    stat();
+  }
+  pad.addEventListener('error', () => { if (pSrc) bus.send({ t: 'mstat', err: 'Отбивка не найдена' }); });
+
   async function mediaCmd(m) {
     if (!opts.sound) return;
     if (m.kind === 'bgm') return bgmCmd(m);
+    if (m.kind === 'pad') return padCmd(m);
     if ((m.cmd === 'play' || m.cmd === 'restart' || m.cmd === 'toggle' && (m.kind === 'video' ? vid : mus).paused) && !bgm.paused) bFade(1500);
     const el = m.kind === 'video' ? vid : mus;
     if (m.kind === 'music') {
@@ -294,7 +309,7 @@ function Screen(host, opts = {}) {
     stat();
   }
   const T = el => ({ cur: el.currentTime || 0, dur: isFinite(el.duration) ? el.duration : 0, playing: !el.paused && !el.ended });
-  function stat() { if (opts.sound) bus.send({ t: 'mstat', ver: D.VER, music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null, bgm: { src: bSrc, name: bName, vol: bVol, ...T(bgm) } }); }
+  function stat() { if (opts.sound) bus.send({ t: 'mstat', ver: D.VER, music: { src: mSrc, act: mAct, vol: mVol, ...T(mus) }, video: cur?.phase === 'video' && !cur?.video?.img ? { src: cur.video.src, ...T(vid) } : null, bgm: { src: bSrc, name: bName, vol: bVol, ...T(bgm) }, pad: { src: pSrc, vol: pVol, ...T(pad) } }); }
   if (opts.sound) setInterval(stat, 400);
   mus.addEventListener('error', () => { if (mSrc) bus.send({ t: 'mstat', err: 'Музыка не найдена: ' + mSrc }); });
   vid.addEventListener('ended', () => { if (opts.reportVideoEnd) bus.send({ t: 'videoEnded' }); });
@@ -302,6 +317,7 @@ function Screen(host, opts = {}) {
   function apply(s) {
     const p = cur || {}; cur = s;
     if (opts.sound && !mus.paused && mAct != null && !(s.phase === 'break' && s.act === mAct)) fadeOut();
+    if (opts.sound && !pad.paused && !(s.phase === 'break' && s.act === p.act)) padCmd({ cmd: 'fade' });
     st.classList.toggle('qr-on', !!s.qrBig);
     if (s.qrBig && !p.qrBig && snd()) Sfx.sparkle();
     if (s.fanfare) Sfx.setFanfare(s.fanfare);

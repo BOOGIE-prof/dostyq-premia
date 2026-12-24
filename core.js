@@ -20,7 +20,7 @@ function makeBus() {
   };
 }
 const bus = makeBus();
-const VER = '12241917';
+const VER = '12241925';
 
 // ---------- Облако (Firebase Firestore) для голосования с телефонов ----------
 let cloudP = null;
@@ -111,7 +111,7 @@ function Phone(host, onVote, opts = {}) {
 const MC = 'dostyq-media-v1', LC = 'dostyq-bgm-local', blobs = new Map();
 const mediaList = () => {
   const l = [];
-  (C.program || []).forEach(a => { a.music && l.push(a.music); a.video && l.push(a.video); });
+  (C.program || []).forEach(a => { a.music && l.push(a.music); a.video && l.push(a.video); (a.pads || []).forEach(p => p.src && l.push(p.src)); });
   (C.bgm || []).forEach(t => t.src && l.push(t.src));
   NOMS.forEach(n => { n.video && l.push(n.video); n.nominees.forEach(p => p.video && l.push(p.video)); });
   return [...new Set(l)];
@@ -126,15 +126,16 @@ const media = {
     return src;
   },
   // Фоновая музыка, добавленная с этого ноутбука (хранится отдельно, «Очистить» её не трогает)
-  localList: () => store.get('dostyq-bgm-local', []),
-  async addLocal(file) {
+  // key: 'dostyq-bgm-local' — фон; 'dostyq-pads-N' — отбивки номера N
+  localList: (key = 'dostyq-bgm-local') => store.get(key, []),
+  async addLocal(file, key = 'dostyq-bgm-local') {
     const id = 'local-bgm/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await (await caches.open(LC)).put(id, new Response(file, { headers: { 'Content-Type': file.type || 'audio/mpeg' } }));
-    const l = media.localList(); l.push({ src: id, name: file.name.replace(/\.[^.]+$/, '') }); store.set('dostyq-bgm-local', l); return id;
+    const l = media.localList(key); l.push({ src: id, name: file.name.replace(/\.[^.]+$/, '') }); store.set(key, l); return id;
   },
-  async removeLocal(src) {
+  async removeLocal(src, key = 'dostyq-bgm-local') {
     try { await (await caches.open(LC)).delete(src); } catch (e) {}
-    store.set('dostyq-bgm-local', media.localList().filter(t => t.src !== src));
+    store.set(key, media.localList(key).filter(t => t.src !== src));
   },
   async has(src) { try { return !!(await (await openMC()).match(src)); } catch (e) { return false; } },
   async save(src) {
