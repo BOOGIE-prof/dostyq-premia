@@ -51,7 +51,7 @@ window.DOSTYQ_CONFIG = {
     { cls: '10 «Г»', kind: 'video' },
     { cls: '10 «Г»', kind: 'dance', music: 'music/10g.mp3' },
     { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
-    { cls: '11 «В»', kind: 'dance' },
+    { cls: '11 «В»', kind: 'dance', music: 'music/11v.mp3' },
     { cls: '11 «Ә»', kind: 'kvn' },
     { cls: '10 «А»', kind: 'show', music: 'music/10a.mp3' },
     { cls: '10 «В»', kind: 'song' },
