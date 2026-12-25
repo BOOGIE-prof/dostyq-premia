@@ -36,10 +36,9 @@ window.DOSTYQ_CONFIG = {
     4, 'crush',
     5, 'travel',
     6, 'fail', 'progress',
-    7, 'ubt', 'sport',
-    8, 'loss',
-    9, 'dance', 'teacher',
-    10, 'finale'
+    7, 'ubt', 'sport', 'loss',
+    8, 'dance', 'teacher',
+    9, 'finale'
   ],
 
   // Концертная программа по порядку. На пульте — кнопки «Номер на сцене»; на экране покажется класс и жанр.
@@ -78,7 +77,6 @@ window.DOSTYQ_CONFIG = {
       { name: 'КОНЕЦ', src: 'music/kvn/13.mp3', local: 'КОНЕЦ' },
     ] },
     { cls: '10 «А»', kind: 'show', music: 'music/10a.mp3' },
-    { cls: '10 «В»', kind: 'song', music: 'music/10v.mp3' },
     { cls: '11 «Е»', kind: 'dance', music: 'music/11e-2.mp3' },
     { cls: '11-сыныптар', ru: '11 классы (общий)', kind: 'dance', music: 'music/11k.mp3' }
   ],
