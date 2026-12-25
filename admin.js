@@ -164,7 +164,7 @@ const padList = k => [...PROG[k].pads.map(p => ({ src: p.src, name: p.name || p.
 function padsHtml(k) {
   const l = padList(k);
   return `<div class="pads"><div class="pads-h"><b>🎛 Пульт КВН — отбивки и музыка</b><span class="muted">Плитка — всегда с начала. «Пауза» — стоп и продолжить с того же места. Клавиши 1–9 = плитки.</span></div>
-    <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${esc(p.name)}</span><i></i></button>${p.local ? `<button type="button" class="px" data-pdel="${esc(p.src)}" title="Убрать">×</button>` : ''}</div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
+    <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${esc(p.name)}</span><i></i></button></div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
     <div class="mrow"><button type="button" class="btn big gold-b" id="pToggle">⏸ Пауза</button><button type="button" class="btn" id="pRe">⟲ С начала</button><button type="button" class="btn" id="pStop">■ Стоп</button><button type="button" class="btn" id="pFade">🔉 Плавно убрать</button>
       <label class="btn addb">+ Добавить с ноутбука<input type="file" id="padAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
       <label class="vol">Громкость<input type="range" id="pVol" min="0" max="1" step="0.05" value="${ms.pad?.vol ?? 1}"></label></div></div>`;
@@ -195,7 +195,7 @@ function bPlayIdx(k) { const l = bTracks(); if (!l.length) return; const t = l[(
 const bIdx = () => bTracks().findIndex(t => t.src === bs.src);
 function drawBgm() {
   const l = bTracks();
-  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src ? (bs.playing ? '⏸' : '▶') : '▶'}</span><span class="bn">${esc(t.name)}</span></button>${t.local ? `<button type="button" class="bx" data-bdel="${esc(t.src)}" title="Убрать из списка">×</button>` : ''}</li>`).join('')
+  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src ? (bs.playing ? '⏸' : '▶') : '▶'}</span><span class="bn">${esc(t.name)}</span></button></li>`).join('')
     : '<li class="empty">Пока нет треков. Добавь музыку с ноутбука кнопкой ниже или пришли файлы.</li>';
   tickBgm();
 }
