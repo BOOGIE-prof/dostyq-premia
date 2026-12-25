@@ -438,4 +438,11 @@ async function exists(f) {
 })();
 
 prev.apply(st); phone?.apply(st); bus.send({ t: 'state', s: st }); draw(); initCloud(); dlStatus();
+// Треки, которые уже встроены в сайт (config.js, поле local = имя, под которым их добавляли с ноутбука), убираем из списка «с ноутбука», чтобы не было дублей
+(async () => {
+  const dedupe = async (key, emb) => { const names = new Set(emb.map(t => t.local).filter(Boolean)); if (!names.size) return 0; let n = 0; for (const t of D.media.localList(key)) if (names.has(t.name)) { await D.media.removeLocal(t.src, key); n++; } return n; };
+  let n = await dedupe('dostyq-bgm-local', C.bgm || []);
+  for (let k = 0; k < (C.program || []).length; k++) n += await dedupe('dostyq-pads-' + k, C.program[k].pads || []);
+  if (n) { drawBgm(); drawAct(); }
+})();
 }

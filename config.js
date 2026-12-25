@@ -47,14 +47,34 @@ window.DOSTYQ_CONFIG = {
   // kind: show (көрініс + би / сценка + танец), dance (би/танец), video (бейне/видео), scene (көрініс/сценка), quiz (викторина), kvn (КВН), song (ән/песня), game (ойын/игра)
   // Фоновая музыка для пауз и выходов на сцену (панель «Фоновая музыка» на пульте).
   // Ещё треки можно добавить прямо на пульте с ноутбука.
-  bgm: [],
+  bgm: [
+    { src: 'music/bgm/01.mp3', name: 'Yerbolat Qudaibergenov Men Qazaq', local: 'Yerbolat Qudaibergenov Men Qazaq (mp3cut.net)' },
+    { src: 'music/bgm/02.m4a', name: 'Dj Smash — Moscow Never Sleeps', local: 'Dj_Smash_-_Moscow_Never_Sleeps_(Bib (mp3cut.net)' },
+    { src: 'music/bgm/03.mp3', name: 'Антонио Бандерас и Los Lobos - Cancion del mariachi', local: 'Антонио Бандерас и Los Lobos - Cancion del mariachi (bazamp3 (mp3cut.net)' },
+    { src: 'music/bgm/04.mp3', name: 'ninety-one-men-emes', local: 'ninety-one-men-emes_(hitmuz (mp3cut.net)' },
+    { src: 'music/bgm/05.m4a', name: 'John Williams — Christmas At Hogwarts', local: 'John_Williams_-_Christmas_At_Hogwarts_(mp3.pm)' },
+    { src: 'music/bgm/06.mp3', name: 'grand theft auto 6 06 - Flower In A Hurricane', local: 'grand_theft_auto_6_06 - Flower In A Hurricane (mp3cut.net)' },
+    { src: 'music/bgm/07.mp3', name: 'Ninety One - E.Yeah', local: 'Ninety One - E.Yeah (hitmo.net)' },
+  ],
   program: [
     { cls: '11 «Е»', kind: 'dance', music: 'music/11e-1.mp3' },
     { cls: '10 «Г»', kind: 'video', video: 'videos/10g.mp4' },
     { cls: '10 «Г»', kind: 'dance', music: 'music/10g.mp3' },
     { cls: '11 «Ж» + 11 «Д»', kind: 'quiz' },
     { cls: '11 «В»', kind: 'dance', music: 'music/11v.mp3' },
-    { cls: '11 «Ә»', kind: 'kvn' },
+    { cls: '11 «Ә»', kind: 'kvn', pads: [
+      { name: 'ВЫХОД', src: 'music/kvn/01.mp3', local: 'ВЫХОД' },
+      { name: 'ЧЕС 1', src: 'music/kvn/02.mp3', local: 'ЧЕС 1' },
+      { name: 'ЧЕС 2', src: 'music/kvn/03.m4a', local: 'ЧЕС 2' },
+      { name: 'АРМИЯ ВЫХОД ЖАНСИК', src: 'music/kvn/04.mp3', local: 'АРМИЯ ВЫХОД ЖАНСИК' },
+      { name: 'ГИМН', src: 'music/kvn/05.mp3', local: 'ГИМН' },
+      { name: 'СТРЕЛКА', src: 'music/kvn/08.mp3', local: 'СТРЕЛКА' },
+      { name: 'ЧАНГАН', src: 'music/kvn/09.mp3', local: 'ЧАНГАН' },
+      { name: 'ИНДУС', src: 'music/kvn/10.mp3', local: 'ИНДУС' },
+      { name: 'КЕТТИК', src: 'music/kvn/11.mp3', local: 'КЕТТИК' },
+      { name: 'СОБИРАШКА', src: 'music/kvn/12.mp3', local: 'СОБИРАШКА' },
+      { name: 'КОНЕЦ', src: 'music/kvn/13.mp3', local: 'КОНЕЦ' },
+    ] },
     { cls: '10 «А»', kind: 'show', music: 'music/10a.mp3' },
     { cls: '10 «В»', kind: 'song', music: 'music/10v.mp3' },
     { cls: '11 «Е»', kind: 'dance', music: 'music/11e-2.mp3' },
