@@ -191,10 +191,24 @@ function Screen(host, opts = {}) {
     for (const c of [bg, fxc]) if (c.width !== cw) { c.width = cw; c.height = ch; }
   }
   new ResizeObserver(fit).observe(host); fit();
-  if (opts.unlock) {
+  // Кнопка «включить звук»: при старте и каждый раз, когда браузер заблокировал звук; после клика повторяет то, что не сыграло
+  let pend = [];
+  const showUnlock = () => {
+    if (!opts.unlock || st.querySelector('.unlock')) return;
     const u = document.createElement('button'); u.type = 'button'; u.className = 'unlock'; u.innerHTML = '<span>Басыңыз · Нажмите, чтобы включить звук и экран</span>';
-    u.onclick = () => { Sfx.init(); u.remove(); try { document.documentElement.requestFullscreen?.(); } catch (e) {} };
+    u.onclick = () => { Sfx.init(); u.remove(); const p = pend; pend = []; p.forEach(f => { try { f(); } catch (e) {} }); bus.send({ t: 'mstat', err: '' }); try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); } catch (e) {} };
     st.appendChild(u);
+  };
+  showUnlock();
+  const isLocalMissing = (src, u) => src && u === src && /^local-bgm\//.test(src);
+  // Запуск звука с понятной причиной ошибки
+  function tryPlay(el, what, then) {
+    const p = el.play();
+    return p.then(() => { then && then(); }).catch(e => {
+      if (e.name === 'AbortError') return;
+      if (e.name === 'NotAllowedError') { pend.push(() => tryPlay(el, what, then)); showUnlock(); bus.send({ t: 'mstat', err: `Браузер заблокировал звук на экране. Кликни мышкой один раз по окну экрана (LED), там кнопка «Нажмите, чтобы включить звук». ${what} заиграет сама.` }); }
+      else bus.send({ t: 'mstat', err: `${what}: файл не воспроизводится (${e.name}). Добавь его заново на этом ноутбуке или пришли файл.` });
+    });
   }
 
   const head = n => `<div class="lab">НОМИНАЦИЯ</div><h2 class="ttl">${esc(n.title.kz)}</h2><div class="kz">${esc(n.title.ru)}</div>`;
@@ -237,7 +251,7 @@ function Screen(host, opts = {}) {
     if (opts.sound && !bgm.paused) bFade(1500);
     vid.onerror = () => { novid.textContent = 'Видео не найдено: ' + (s.video.label || src); };
     const tok = ++vtok;
-    D.media.url(src).then(u => { if (tok !== vtok) return; vid.src = u; vid.muted = !opts.sound; vid.currentTime = 0; vid.play().catch(() => {}); });
+    D.media.url(src).then(u => { if (tok !== vtok) return; vid.src = u; vid.muted = !opts.sound; vid.currentTime = 0; tryPlay(vid, 'Видео'); });
   }
   let vtok = 0;
 
@@ -263,8 +277,9 @@ function Screen(host, opts = {}) {
   async function bgmCmd(m) {
     if (m.cmd === 'play' && m.src) {
       const tok = ++btok; bSrc = m.src; bName = m.name || ''; const u = await D.media.url(m.src); if (tok !== btok) return;
-      bgm.src = u; bgm.volume = 0; bgm.play().then(() => bRamp(bVol, 1200)).catch(() => bus.send({ t: 'mstat', err: 'Не получилось включить фоновую музыку: нажми на экран (LED) один раз' }));
-    } else if (m.cmd === 'toggle') { if (bgm.paused) { if (bgm.src) { bgm.volume = 0; bgm.play().then(() => bRamp(bVol, 800)).catch(() => {}); } } else bRamp(0, 600, () => { bgm.pause(); bgm.volume = bVol; }); }
+      if (isLocalMissing(m.src, u)) return bus.send({ t: 'mstat', err: `Фоновая музыка «${bName}» не найдена на этом ноутбуке. Добавь её заново кнопкой «+ Добавить музыку с ноутбука».` });
+      bgm.src = u; bgm.volume = 0; tryPlay(bgm, 'Фоновая музыка', () => bRamp(bVol, 1200));
+    } else if (m.cmd === 'toggle') { if (bgm.paused) { if (bgm.src) { bgm.volume = 0; tryPlay(bgm, 'Фоновая музыка', () => bRamp(bVol, 800)); } } else bRamp(0, 600, () => { bgm.pause(); bgm.volume = bVol; }); }
     else if (m.cmd === 'fade') bFade();
     else if (m.cmd === 'stop') { clearInterval(bT); bgm.pause(); bgm.removeAttribute('src'); bgm.load(); bSrc = null; bName = ''; }
     else if (m.cmd === 'seek' && isFinite(bgm.duration)) bgm.currentTime = Math.max(0, Math.min(bgm.duration - .2, m.at));
@@ -280,9 +295,10 @@ function Screen(host, opts = {}) {
     if (m.cmd === 'play' && m.src) {
       clearInterval(pT); const tok = ++ptok; pSrc = m.src; const u = await D.media.url(m.src); if (tok !== ptok) return;
       if (!bgm.paused) bFade(800);
-      pad.src = u; pad.volume = pVol; pad.currentTime = 0; pad.play().catch(() => bus.send({ t: 'mstat', err: 'Не получилось включить: нажми на экран (LED) один раз' }));
-    } else if (m.cmd === 'toggle') { clearInterval(pT); pad.volume = pVol; if (pad.paused) { if (pSrc) { if (!bgm.paused) bFade(800); pad.play().catch(() => {}); } } else pad.pause(); }
-    else if (m.cmd === 'restart') { if (!pSrc) return; clearInterval(pT); pad.volume = pVol; pad.currentTime = 0; pad.play().catch(() => {}); }
+      if (isLocalMissing(m.src, u)) return bus.send({ t: 'mstat', err: 'Эта отбивка не найдена на этом ноутбуке. Добавь её заново кнопкой «+ Добавить с ноутбука».' });
+      pad.src = u; pad.volume = pVol; pad.currentTime = 0; tryPlay(pad, 'Отбивка');
+    } else if (m.cmd === 'toggle') { clearInterval(pT); pad.volume = pVol; if (pad.paused) { if (pSrc) { if (!bgm.paused) bFade(800); tryPlay(pad, 'Отбивка'); } } else pad.pause(); }
+    else if (m.cmd === 'restart') { if (!pSrc) return; clearInterval(pT); pad.volume = pVol; pad.currentTime = 0; tryPlay(pad, 'Отбивка'); }
     else if (m.cmd === 'stop') { clearInterval(pT); pad.pause(); pSrc = null; }
     else if (m.cmd === 'fade') { if (pad.paused) return; clearInterval(pT); const v0 = pad.volume, t0 = performance.now(); pT = setInterval(() => { const k = (performance.now() - t0) / 2000; if (k >= 1) { clearInterval(pT); pad.pause(); pad.volume = pVol; } else pad.volume = v0 * (1 - k); }, 40); }
     else if (m.cmd === 'vol') { pVol = m.v; clearInterval(pT); pad.volume = m.v; }
@@ -301,10 +317,11 @@ function Screen(host, opts = {}) {
       if (m.act != null) mAct = m.act;
       if (m.cmd !== 'fade') { clearInterval(fadeT); mus.volume = mVol; }
     }
-    if (m.cmd === 'play') el.play().catch(e => bus.send({ t: 'mstat', err: 'Не получилось включить: нажми на экран (LED) один раз' }));
+    const what = m.kind === 'video' ? 'Видео' : 'Музыка номера';
+    if (m.cmd === 'play') tryPlay(el, what);
     else if (m.cmd === 'pause') el.pause();
-    else if (m.cmd === 'toggle') el.paused ? el.play().catch(() => {}) : el.pause();
-    else if (m.cmd === 'restart') { el.currentTime = 0; el.play().catch(() => {}); }
+    else if (m.cmd === 'toggle') el.paused ? tryPlay(el, what) : el.pause();
+    else if (m.cmd === 'restart') { el.currentTime = 0; tryPlay(el, what); }
     else if (m.cmd === 'seek' && isFinite(el.duration)) el.currentTime = Math.max(0, Math.min(el.duration - .2, m.at));
     else if (m.cmd === 'fade') m.kind === 'music' ? fadeOut() : el.pause();
     else if (m.cmd === 'vol') { mVol = m.v; mus.volume = m.v; }

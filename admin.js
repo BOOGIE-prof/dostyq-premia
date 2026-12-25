@@ -30,6 +30,7 @@ app.innerHTML = `
   ${DEMO ? '' : '<button type="button" id="openScreen" class="btn gold-b">Открыть экран для LED ↗</button>'}
   <button type="button" id="mute" class="btn"></button>
 </header>
+<div class="oldscr" id="mErrB" style="display:none">🔇 <span></span> <button type="button" class="btn sm" id="mErrX">Скрыть</button></div>
 <div class="oldscr" id="oldScr" style="display:none">⚠ Окно экрана (LED) открыто со старой версией сайта. Нажми в окне экрана <b>Ctrl + Shift + R</b> (или закрой его и открой заново кнопкой «Открыть экран для LED»). Иначе музыка может играть не та.</div>
 <div class="lay">
   <aside class="noms">${ORDER.length ? '<h3>Сценарий <button type="button" class="btn sm ghost" id="restart">С начала</button></h3><p class="muted">«Дальше» идёт по этому списку. Можно нажать на любой пункт.</p><ol id="progList" class="prog"></ol>' : ''}
@@ -186,7 +187,14 @@ function tickAct() {
   const bar = (id, t) => { const b = $(id); if (!b) return; b.querySelector('i').style.width = (t.dur ? t.cur / t.dur * 100 : 0) + '%'; b.querySelector('span').textContent = `${fmt(t.cur)} / ${t.dur ? fmt(t.dur) : '–:––'}`; };
   bar('mBar', m); if (ms.video) bar('vBar', ms.video); tickPads();
 }
-bus.on(m => { if (m.t !== 'mstat') return; if (m.err) { mErr = m.err; drawAct(); return; } const was = ms.music?.playing; ms = m; if (mErr && m.music?.playing) { mErr = ''; drawAct(); } else tickAct(); if (was !== m.music?.playing) draw(); });
+const showErr = () => { const b = $('mErrB'); if (!b) return; b.style.display = mErr ? '' : 'none'; b.querySelector('span').textContent = mErr; };
+bus.on(m => {
+  if (m.t !== 'mstat') return;
+  if ('err' in m) { mErr = m.err; showErr(); drawAct(); return; }
+  const was = ms.music?.playing; ms = m;
+  if (mErr && (m.music?.playing || m.bgm?.playing || m.pad?.playing || m.video?.playing)) { mErr = ''; showErr(); drawAct(); } else tickAct();
+  if (was !== m.music?.playing) draw();
+});
 
 // ---------- Фоновая музыка ----------
 let bs = {};
@@ -207,7 +215,7 @@ function tickBgm() {
 }
 let oldScr = false;
 bus.on(m => {
-  if (m.t !== 'mstat' || m.err) return; const o = m.ver !== D.VER;
+  if (m.t !== 'mstat' || 'err' in m) return; const o = m.ver !== D.VER;
   if (o) bus.send({ t: 'adminVer', v: D.VER });
   if (o !== oldScr) { oldScr = o; $('oldScr').style.display = o ? '' : 'none'; }
 });
@@ -319,6 +327,7 @@ app.addEventListener('click', e => {
   else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
   else if (b.dataset.pad) padPlay(+b.dataset.pad);
   else if (b.dataset.pdel) { if (confirm('Убрать эту отбивку из списка?')) D.media.removeLocal(b.dataset.pdel, padKey(curAct())).then(drawAct); }
+  else if (b.id === 'mErrX') { mErr = ''; showErr(); drawAct(); }
   else if (b.id === 'pToggle') sendMedia({ kind: 'pad', cmd: 'toggle' });
   else if (b.id === 'pRe') sendMedia({ kind: 'pad', cmd: 'restart' });
   else if (b.id === 'pStop') sendMedia({ kind: 'pad', cmd: 'stop' });
