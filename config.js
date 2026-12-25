@@ -68,6 +68,7 @@ window.DOSTYQ_CONFIG = {
       { name: 'ЧЕС 2', src: 'music/kvn/03.m4a', local: 'ЧЕС 2' },
       { name: 'АРМИЯ ВЫХОД ЖАНСИК', src: 'music/kvn/04.mp3', local: 'АРМИЯ ВЫХОД ЖАНСИК' },
       { name: 'ГИМН', src: 'music/kvn/05.mp3', local: 'ГИМН' },
+      { name: 'АЛДИК ВЫХОД', src: 'music/kvn/06.mp3', local: 'АЛДИК ВЫХОД' },
       { name: 'СТРЕЛКА', src: 'music/kvn/08.mp3', local: 'СТРЕЛКА' },
       { name: 'ЧАНГАН', src: 'music/kvn/09.mp3', local: 'ЧАНГАН' },
       { name: 'ИНДУС', src: 'music/kvn/10.mp3', local: 'ИНДУС' },
