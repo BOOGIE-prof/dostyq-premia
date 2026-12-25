@@ -71,7 +71,7 @@ app.innerHTML = `
     <label class="vol">Громкость<input type="range" id="bVol" min="0" max="1" step="0.05" value="0.6"></label>
     <label class="chk"><input type="checkbox" id="bAuto" checked> Дальше по списку, по кругу</label>
     <ol class="blist" id="bList"></ol>
-    <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label><input type="file" id="reAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden>
+    <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label><input type="file" id="reAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden><button type="button" class="btn wide" id="bExport">⬇ Скачать все добавленные треки (zip)</button>
     <p class="muted">Нажми на трек, и он заиграет с начала на экране (LED). Большая кнопка «Пауза» останавливает, «Продолжить» — с того же места. Когда включается музыка или видео номера, фон сам плавно затихает. Звуки номинаций (фанфары, дробь) играют сами поверх фона.</p>
   </div></section>
 </div>`;
@@ -163,6 +163,34 @@ const padKey = k => 'dostyq-pads-' + k;
 // Треки с ноутбука, у которых в памяти браузера нет файла: отмечаем ⚠, клик — выбрать файл заново
 const miss = new Set(); let reTarget = null;
 async function checkMiss(list, redraw) { let ch = false; for (const t of list) if (t.local) { const gone = !(await D.media.hasLocal(t.src)); if (gone !== miss.has(t.src)) { gone ? miss.add(t.src) : miss.delete(t.src); ch = true; } } if (ch) redraw(); }
+// Все треки, добавленные с ноутбука (фон + отбивки), одним zip-архивом — чтобы прислать и встроить в сайт
+const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = crcT[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), d = f.data, crc = crc32(d), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x800, true); h.setUint16(12, 0x5B99, true); h.setUint32(14, crc, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nm.length, true);
+    parts.push(h, nm, d);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x800, true); c.setUint16(14, 0x5B99, true); c.setUint32(16, crc, true); c.setUint32(20, d.length, true); c.setUint32(24, d.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c, nm); off += 30 + nm.length + d.length;
+  }
+  const size = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e], { type: 'application/zip' });
+}
+async function exportLocal(btn) {
+  const groups = [['фон', 'dostyq-bgm-local'], ...PROG.map((p, k) => [`${String(k + 1).padStart(2, '0')} ${p.ru}`.replace(/[\\/:*?"<>|«»]/g, ''), padKey(k)])];
+  const cache = await caches.open('dostyq-bgm-local'), files = [], lost = []; const t0 = btn.textContent; btn.disabled = true; btn.textContent = 'Собираю…';
+  try {
+    for (const [dir, key] of groups) { let i = 0; for (const t of D.media.localList(key)) { i++; const r = await cache.match(t.src); if (!r) { lost.push(t.name); continue; } const bl = await r.blob(); const ext = /wav/.test(bl.type) ? 'wav' : /mp4|m4a|aac/.test(bl.type) ? 'm4a' : /ogg/.test(bl.type) ? 'ogg' : 'mp3';
+      files.push({ name: `${dir}/${String(i).padStart(2, '0')} ${t.name.replace(/[\\/:*?"<>|]/g, '')}.${ext}`, data: new Uint8Array(await bl.arrayBuffer()) }); } }
+    if (!files.length) { alert('Нет добавленных треков с файлами.' + (lost.length ? '\nБез файла: ' + lost.join(', ') : '')); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(zip(files)); a.download = 'DOSTYQ-muzyka.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    if (lost.length) alert('Скачано: ' + files.length + '. Без файла (выбери их заново): ' + lost.join(', '));
+  } catch (e) { alert('Не получилось собрать архив: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = t0; }
+}
 function askRe(src, key) { reTarget = { src, key }; $('reAdd').click(); }
 const hasPads = k => PROG[k].kind === 'kvn' || PROG[k].pads.length > 0;
 const padList = k => [...PROG[k].pads.map(p => ({ src: p.src, name: p.name || p.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList(padKey(k)).map(p => ({ ...p, local: true }))];
@@ -339,6 +367,7 @@ app.addEventListener('click', e => {
   else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
   else if (b.dataset.pad) padPlay(+b.dataset.pad);
   else if (b.dataset.pdel) { if (confirm('Убрать эту отбивку из списка?')) D.media.removeLocal(b.dataset.pdel, padKey(curAct())).then(drawAct); }
+  else if (b.id === 'bExport') exportLocal(b);
   else if (b.id === 'mErrX') { mErr = ''; showErr(); drawAct(); }
   else if (b.id === 'pToggle') sendMedia({ kind: 'pad', cmd: 'toggle' });
   else if (b.id === 'pRe') sendMedia({ kind: 'pad', cmd: 'restart' });

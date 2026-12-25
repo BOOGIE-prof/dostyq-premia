@@ -20,7 +20,7 @@ function makeBus() {
   };
 }
 const bus = makeBus();
-const VER = '12250520';
+const VER = '12250530';
 
 // ---------- Облако (Firebase Firestore) для голосования с телефонов ----------
 let cloudP = null;
