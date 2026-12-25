@@ -71,7 +71,7 @@ app.innerHTML = `
     <label class="vol">Громкость<input type="range" id="bVol" min="0" max="1" step="0.05" value="0.6"></label>
     <label class="chk"><input type="checkbox" id="bAuto" checked> Дальше по списку, по кругу</label>
     <ol class="blist" id="bList"></ol>
-    <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
+    <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label><input type="file" id="reAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden>
     <p class="muted">Нажми на трек, и он заиграет с начала на экране (LED). Большая кнопка «Пауза» останавливает, «Продолжить» — с того же места. Когда включается музыка или видео номера, фон сам плавно затихает. Звуки номинаций (фанфары, дробь) играют сами поверх фона.</p>
   </div></section>
 </div>`;
@@ -156,21 +156,26 @@ function drawAct() {
     + (hasPads(k) ? padsHtml(k) : '')
     + (!a.music && !a.video && !hasPads(k) ? '<p class="muted">У этого номера нет музыки и видео. Пришли файл, и я добавлю.</p>' : '')
     + (mErr ? `<p class="warn">${esc(mErr)}</p>` : '') + (a.music && !DEMO ? '<p class="muted">Музыка играет из окна экрана (LED). Если пульт не видит экран, открой его кнопкой вверху.</p>' : '');
-  tickAct();
+  tickAct(); if (hasPads(k)) checkMiss(padList(k), drawAct);
 }
 // ---------- Пульт КВН: отбивки и музыка, только на своём номере ----------
 const padKey = k => 'dostyq-pads-' + k;
+// Треки с ноутбука, у которых в памяти браузера нет файла: отмечаем ⚠, клик — выбрать файл заново
+const miss = new Set(); let reTarget = null;
+async function checkMiss(list, redraw) { let ch = false; for (const t of list) if (t.local) { const gone = !(await D.media.hasLocal(t.src)); if (gone !== miss.has(t.src)) { gone ? miss.add(t.src) : miss.delete(t.src); ch = true; } } if (ch) redraw(); }
+function askRe(src, key) { reTarget = { src, key }; $('reAdd').click(); }
 const hasPads = k => PROG[k].kind === 'kvn' || PROG[k].pads.length > 0;
 const padList = k => [...PROG[k].pads.map(p => ({ src: p.src, name: p.name || p.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList(padKey(k)).map(p => ({ ...p, local: true }))];
 function padsHtml(k) {
   const l = padList(k);
   return `<div class="pads"><div class="pads-h"><b>🎛 Пульт КВН — отбивки и музыка</b><span class="muted">Плитка — всегда с начала. «Пауза» — стоп и продолжить с того же места. Клавиши 1–9 = плитки.</span></div>
-    <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${esc(p.name)}</span><i></i></button></div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
+    <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn${miss.has(p.src) ? ' miss' : ''}" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${miss.has(p.src) ? '⚠ ' : ''}${esc(p.name)}${miss.has(p.src) ? '<small>нет файла — нажми, чтобы выбрать заново</small>' : ''}</span><i></i></button></div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
     <div class="mrow"><button type="button" class="btn big gold-b" id="pToggle">⏸ Пауза</button><button type="button" class="btn" id="pRe">⟲ С начала</button><button type="button" class="btn" id="pStop">■ Стоп</button><button type="button" class="btn" id="pFade">🔉 Плавно убрать</button>
       <label class="btn addb">+ Добавить с ноутбука<input type="file" id="padAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
       <label class="vol">Громкость<input type="range" id="pVol" min="0" max="1" step="0.05" value="${ms.pad?.vol ?? 1}"></label></div></div>`;
 }
 function padPlay(i) {
+  { const p = padList(curAct())[i]; if (p && miss.has(p.src)) return askRe(p.src, padKey(curAct())); }
   const k = curAct(); if (k < 0 || !hasPads(k)) return; const p = padList(k)[i]; if (!p) return; Sfx.init();
   sendMedia({ kind: 'pad', cmd: 'play', src: p.src });   // плитка всегда с начала; пауза/продолжить — кнопкой «Пауза»
 }
@@ -187,6 +192,11 @@ function tickAct() {
   const bar = (id, t) => { const b = $(id); if (!b) return; b.querySelector('i').style.width = (t.dur ? t.cur / t.dur * 100 : 0) + '%'; b.querySelector('span').textContent = `${fmt(t.cur)} / ${t.dur ? fmt(t.dur) : '–:––'}`; };
   bar('mBar', m); if (ms.video) bar('vBar', ms.video); tickPads();
 }
+bus.on(async m => {
+  if (m.t !== 'needLocal' || !m.src) return;
+  try { const r = await (await caches.open('dostyq-bgm-local')).match(m.src); if (r) return bus.send({ t: 'localBlob', src: m.src, blob: await r.blob() }); } catch (e) {}
+  bus.send({ t: 'localGone', src: m.src }); if (!miss.has(m.src)) { miss.add(m.src); drawBgm(); drawAct(); }
+});
 const showErr = () => { const b = $('mErrB'); if (!b) return; b.style.display = mErr ? '' : 'none'; b.querySelector('span').textContent = mErr; };
 bus.on(m => {
   if (m.t !== 'mstat') return;
@@ -199,13 +209,15 @@ bus.on(m => {
 // ---------- Фоновая музыка ----------
 let bs = {};
 const bTracks = () => [...(C.bgm || []).map(t => ({ src: t.src, name: t.name || t.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList().map(t => ({ ...t, local: true }))];
-function bPlayIdx(k) { const l = bTracks(); if (!l.length) return; const t = l[(k + l.length) % l.length]; Sfx.init(); sendMedia({ kind: 'bgm', cmd: 'play', src: t.src, name: t.name }); bs = { ...bs, src: t.src, name: t.name }; drawBgm(); }
+function bPlayIdx(k, user) { const l = bTracks(); if (!l.length) return; const t = l[(k + l.length) % l.length];
+  if (miss.has(t.src)) { if (user) askRe(t.src, 'dostyq-bgm-local'); else if (l.some(x => !miss.has(x.src))) { let j = k + 1; while (miss.has(l[(j + l.length) % l.length].src)) j++; return bPlayIdx(j); } return; }
+  Sfx.init(); sendMedia({ kind: 'bgm', cmd: 'play', src: t.src, name: t.name }); bs = { ...bs, src: t.src, name: t.name }; drawBgm(); }
 const bIdx = () => bTracks().findIndex(t => t.src === bs.src);
 function drawBgm() {
   const l = bTracks();
-  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src ? (bs.playing ? '⏸' : '▶') : '▶'}</span><span class="bn">${esc(t.name)}</span></button></li>`).join('')
+  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}${miss.has(t.src) ? ' miss' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${miss.has(t.src) ? '⚠' : t.src === bs.src ? (bs.playing ? '⏸' : '▶') : '▶'}</span><span class="bn">${esc(t.name)}${miss.has(t.src) ? '<small>нет файла — нажми, чтобы выбрать заново</small>' : ''}</span></button></li>`).join('')
     : '<li class="empty">Пока нет треков. Добавь музыку с ноутбука кнопкой ниже или пришли файлы.</li>';
-  tickBgm();
+  tickBgm(); checkMiss(l, drawBgm);
 }
 function tickBgm() {
   const on = bs.src && bs.playing;
@@ -332,7 +344,7 @@ app.addEventListener('click', e => {
   else if (b.id === 'pRe') sendMedia({ kind: 'pad', cmd: 'restart' });
   else if (b.id === 'pStop') sendMedia({ kind: 'pad', cmd: 'stop' });
   else if (b.id === 'pFade') sendMedia({ kind: 'pad', cmd: 'fade' });
-  else if (b.dataset.bgm) bPlayIdx(+b.dataset.bgm);
+  else if (b.dataset.bgm) bPlayIdx(+b.dataset.bgm, true);
   else if (b.dataset.bdel) { if (confirm('Убрать этот трек из списка?')) { if (b.dataset.bdel === bs.src) sendMedia({ kind: 'bgm', cmd: 'stop' }); D.media.removeLocal(b.dataset.bdel).then(drawBgm); } }
   else if (b.id === 'bPlay') { Sfx.init(); if (!bs.src) bPlayIdx(0); else sendMedia({ kind: 'bgm', cmd: 'toggle' }); }
   else if (b.id === 'bNext') bPlayIdx(bIdx() + 1);
@@ -360,6 +372,7 @@ async function resetCloud() {
 }
 app.addEventListener('input', e => { if (e.target.id === 'mVol') sendMedia({ kind: 'music', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'bVol') sendMedia({ kind: 'bgm', cmd: 'vol', v: +e.target.value }); if (e.target.id === 'pVol') sendMedia({ kind: 'pad', cmd: 'vol', v: +e.target.value }); });
 app.addEventListener('change', async e => {
+  if (e.target.id === 'reAdd') { const f = e.target.files[0], t = reTarget; e.target.value = ''; reTarget = null; if (!f || !t) return; try { await D.media.replaceLocal(t.src, f, t.key); miss.delete(t.src); mErr = ''; showErr(); } catch (err) { alert('Не получилось добавить ' + f.name); } drawBgm(); drawAct(); return; }
   if (e.target.id === 'padAdd') { const k = curAct(), fs = [...e.target.files]; e.target.value = ''; for (const f of fs) { try { await D.media.addLocal(f, padKey(k)); } catch (err) { alert('Не получилось добавить ' + f.name); } } drawAct(); return; }
   if (e.target.id !== 'bAdd') return; const fs = [...e.target.files]; e.target.value = '';
   for (const f of fs) { try { await D.media.addLocal(f); } catch (err) { alert('Не получилось добавить ' + f.name); } }

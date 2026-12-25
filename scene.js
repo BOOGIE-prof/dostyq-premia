@@ -201,6 +201,13 @@ function Screen(host, opts = {}) {
   };
   showUnlock();
   const isLocalMissing = (src, u) => src && u === src && /^local-bgm\//.test(src);
+  // Файла нет в памяти окна экрана — просим его у пульта (тот же браузер)
+  const askPeer = src => new Promise(res => {
+    let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    bus.on(m => { if (m.src !== src) return; if (m.t === 'localBlob' && m.blob) { D.media.putLocal(src, m.blob); fin(URL.createObjectURL(m.blob)); } else if (m.t === 'localGone') fin(null); });
+    bus.send({ t: 'needLocal', src }); setTimeout(() => fin(null), 4000);
+  });
+  async function localUrl(src) { const u = await D.media.url(src); return isLocalMissing(src, u) ? await askPeer(src) : u; }
   // Запуск звука с понятной причиной ошибки
   function tryPlay(el, what, then) {
     const p = el.play();
@@ -276,8 +283,8 @@ function Screen(host, opts = {}) {
   const bFade = (ms = 3000) => { if (bgm.paused) return; bRamp(0, ms, () => { bgm.pause(); bgm.volume = bVol; }); };
   async function bgmCmd(m) {
     if (m.cmd === 'play' && m.src) {
-      const tok = ++btok; bSrc = m.src; bName = m.name || ''; const u = await D.media.url(m.src); if (tok !== btok) return;
-      if (isLocalMissing(m.src, u)) return bus.send({ t: 'mstat', err: `Фоновая музыка «${bName}» не найдена на этом ноутбуке. Добавь её заново кнопкой «+ Добавить музыку с ноутбука».` });
+      const tok = ++btok; bSrc = m.src; bName = m.name || ''; const u = await localUrl(m.src); if (tok !== btok) return;
+      if (!u) return bus.send({ t: 'mstat', err: `Файл трека «${bName}» потерялся из памяти браузера. В списке справа он отмечен ⚠ — нажми на него и выбери этот mp3 заново.` });
       bgm.src = u; bgm.volume = 0; tryPlay(bgm, 'Фоновая музыка', () => bRamp(bVol, 1200));
     } else if (m.cmd === 'toggle') { if (bgm.paused) { if (bgm.src) { bgm.volume = 0; tryPlay(bgm, 'Фоновая музыка', () => bRamp(bVol, 800)); } } else bRamp(0, 600, () => { bgm.pause(); bgm.volume = bVol; }); }
     else if (m.cmd === 'fade') bFade();
@@ -293,9 +300,9 @@ function Screen(host, opts = {}) {
   let pSrc = null, pVol = 1, pT = 0, ptok = 0;
   async function padCmd(m) {
     if (m.cmd === 'play' && m.src) {
-      clearInterval(pT); const tok = ++ptok; pSrc = m.src; const u = await D.media.url(m.src); if (tok !== ptok) return;
+      clearInterval(pT); const tok = ++ptok; pSrc = m.src; const u = await localUrl(m.src); if (tok !== ptok) return;
+      if (!u) return bus.send({ t: 'mstat', err: 'Файл этой отбивки потерялся из памяти браузера. Плитка отмечена ⚠ — нажми на неё и выбери файл заново.' });
       if (!bgm.paused) bFade(800);
-      if (isLocalMissing(m.src, u)) return bus.send({ t: 'mstat', err: 'Эта отбивка не найдена на этом ноутбуке. Добавь её заново кнопкой «+ Добавить с ноутбука».' });
       pad.src = u; pad.volume = pVol; pad.currentTime = 0; tryPlay(pad, 'Отбивка');
     } else if (m.cmd === 'toggle') { clearInterval(pT); pad.volume = pVol; if (pad.paused) { if (pSrc) { if (!bgm.paused) bFade(800); tryPlay(pad, 'Отбивка'); } } else pad.pause(); }
     else if (m.cmd === 'restart') { if (!pSrc) return; clearInterval(pT); pad.volume = pVol; pad.currentTime = 0; tryPlay(pad, 'Отбивка'); }

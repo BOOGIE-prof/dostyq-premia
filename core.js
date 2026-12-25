@@ -20,7 +20,7 @@ function makeBus() {
   };
 }
 const bus = makeBus();
-const VER = '12250450';
+const VER = '12250520';
 
 // ---------- Облако (Firebase Firestore) для голосования с телефонов ----------
 let cloudP = null;
@@ -129,9 +129,19 @@ const media = {
   // key: 'dostyq-bgm-local' — фон; 'dostyq-pads-N' — отбивки номера N
   localList: (key = 'dostyq-bgm-local') => store.get(key, []),
   async addLocal(file, key = 'dostyq-bgm-local') {
+    try { navigator.storage?.persist?.(); } catch (e) {}
     const id = 'local-bgm/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await (await caches.open(LC)).put(id, new Response(file, { headers: { 'Content-Type': file.type || 'audio/mpeg' } }));
     const l = media.localList(key); l.push({ src: id, name: file.name.replace(/\.[^.]+$/, '') }); store.set(key, l); return id;
+  },
+  // Есть ли файл добавленного трека в памяти этого браузера
+  async hasLocal(src) { try { return !!(await (await caches.open(LC)).match(src)); } catch (e) { return false; } },
+  async putLocal(src, blob) { try { await (await caches.open(LC)).put(src, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } catch (e) {} },
+  // Заменить файл у трека, который потерялся (тот же пункт списка)
+  async replaceLocal(src, file, key = 'dostyq-bgm-local') {
+    await (await caches.open(LC)).put(src, new Response(file, { headers: { 'Content-Type': file.type || 'audio/mpeg' } }));
+    const u = blobs.get(src); if (u) { URL.revokeObjectURL(u); blobs.delete(src); }
+    store.set(key, media.localList(key).map(t => t.src === src ? { ...t, name: file.name.replace(/\.[^.]+$/, '') } : t));
   },
   async removeLocal(src, key = 'dostyq-bgm-local') {
     try { await (await caches.open(LC)).delete(src); } catch (e) {}
