@@ -71,7 +71,7 @@ app.innerHTML = `
     <label class="chk"><input type="checkbox" id="bAuto" checked> Дальше по списку, по кругу</label>
     <ol class="blist" id="bList"></ol>
     <label class="btn wide addb">+ Добавить музыку с ноутбука<input type="file" id="bAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
-    <p class="muted">Нажми на трек, и он заиграет на экране (LED). Когда включается музыка или видео номера, фон сам плавно затихает. Звуки номинаций (фанфары, дробь) играют сами поверх фона.</p>
+    <p class="muted">Нажми на трек, и он заиграет с начала на экране (LED). Большая кнопка «Пауза» останавливает, «Продолжить» — с того же места. Когда включается музыка или видео номера, фон сам плавно затихает. Звуки номинаций (фанфары, дробь) играют сами поверх фона.</p>
   </div></section>
 </div>`;
 
@@ -163,16 +163,21 @@ const hasPads = k => PROG[k].kind === 'kvn' || PROG[k].pads.length > 0;
 const padList = k => [...PROG[k].pads.map(p => ({ src: p.src, name: p.name || p.src.split('/').pop().replace(/\.[^.]+$/, '') })), ...D.media.localList(padKey(k)).map(p => ({ ...p, local: true }))];
 function padsHtml(k) {
   const l = padList(k);
-  return `<div class="pads"><div class="pads-h"><b>🎛 Пульт КВН — отбивки и музыка</b><span class="muted">Клавиши 1–9 на клавиатуре тоже включают</span></div>
+  return `<div class="pads"><div class="pads-h"><b>🎛 Пульт КВН — отбивки и музыка</b><span class="muted">Плитка — всегда с начала. «Пауза» — стоп и продолжить с того же места. Клавиши 1–9 = плитки.</span></div>
     <div class="pgrid">${l.map((p, i) => `<div class="pcell"><button type="button" class="pbtn" data-pad="${i}"><span class="pk">${i < 9 ? i + 1 : ''}</span><span class="pn">${esc(p.name)}</span><i></i></button>${p.local ? `<button type="button" class="px" data-pdel="${esc(p.src)}" title="Убрать">×</button>` : ''}</div>`).join('') || '<p class="muted">Пока пусто. Добавь отбивки и музыку КВН кнопкой ниже или пришли файлы.</p>'}</div>
-    <div class="mrow"><button type="button" class="btn big" id="pStop">■ Стоп</button><button type="button" class="btn" id="pFade">🔉 Плавно убрать</button>
+    <div class="mrow"><button type="button" class="btn big gold-b" id="pToggle">⏸ Пауза</button><button type="button" class="btn" id="pRe">⟲ С начала</button><button type="button" class="btn" id="pStop">■ Стоп</button><button type="button" class="btn" id="pFade">🔉 Плавно убрать</button>
       <label class="btn addb">+ Добавить с ноутбука<input type="file" id="padAdd" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden></label>
       <label class="vol">Громкость<input type="range" id="pVol" min="0" max="1" step="0.05" value="${ms.pad?.vol ?? 1}"></label></div></div>`;
 }
-function padPlay(i) { const k = curAct(); if (k < 0 || !hasPads(k)) return; const p = padList(k)[i]; if (!p) return; Sfx.init(); sendMedia({ kind: 'pad', cmd: 'play', src: p.src }); }
+function padPlay(i) {
+  const k = curAct(); if (k < 0 || !hasPads(k)) return; const p = padList(k)[i]; if (!p) return; Sfx.init();
+  sendMedia({ kind: 'pad', cmd: 'play', src: p.src });   // плитка всегда с начала; пауза/продолжить — кнопкой «Пауза»
+}
 function tickPads() {
   const k = curAct(); if (k < 0 || !hasPads(k)) return; const l = padList(k), t = ms.pad || {};
-  document.querySelectorAll('.pbtn').forEach(b => { const p = l[+b.dataset.pad], on = p && t.src === p.src && t.playing; b.classList.toggle('on', !!on); b.querySelector('i').style.width = on && t.dur ? t.cur / t.dur * 100 + '%' : '0'; });
+  document.querySelectorAll('.pbtn').forEach(b => { const p = l[+b.dataset.pad], cur = p && t.src === p.src, on = cur && t.playing, ps = cur && !t.playing && t.cur > 0 && !(t.dur && t.cur >= t.dur - .3);
+    b.classList.toggle('on', !!on); b.classList.toggle('paused', !!ps); b.querySelector('i').style.width = (on || ps) && t.dur ? t.cur / t.dur * 100 + '%' : '0'; b.querySelector('.pk').textContent = ps ? '⏸' : +b.dataset.pad < 9 ? +b.dataset.pad + 1 : ''; });
+  const tg = $('pToggle'); if (tg) { const has = t.src && t.cur > 0 && !(t.dur && t.cur >= t.dur - .3); tg.textContent = t.playing ? '⏸ Пауза' : has ? '▶ Продолжить' : '⏸ Пауза'; tg.disabled = !t.playing && !has; }
 }
 function tickAct() {
   const k = curAct(); if (k < 0) return; const a = PROG[k];
@@ -190,7 +195,7 @@ function bPlayIdx(k) { const l = bTracks(); if (!l.length) return; const t = l[(
 const bIdx = () => bTracks().findIndex(t => t.src === bs.src);
 function drawBgm() {
   const l = bTracks();
-  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src && bs.playing ? '♪' : '▶'}</span><span class="bn">${esc(t.name)}</span></button>${t.local ? `<button type="button" class="bx" data-bdel="${esc(t.src)}" title="Убрать из списка">×</button>` : ''}</li>`).join('')
+  $('bList').innerHTML = l.length ? l.map((t, k) => `<li class="${t.src === bs.src ? 'on' : ''}"><button type="button" class="bt" data-bgm="${k}"><span class="bi">${t.src === bs.src ? (bs.playing ? '⏸' : '▶') : '▶'}</span><span class="bn">${esc(t.name)}</span></button>${t.local ? `<button type="button" class="bx" data-bdel="${esc(t.src)}" title="Убрать из списка">×</button>` : ''}</li>`).join('')
     : '<li class="empty">Пока нет треков. Добавь музыку с ноутбука кнопкой ниже или пришли файлы.</li>';
   tickBgm();
 }
@@ -314,6 +319,8 @@ app.addEventListener('click', e => {
   else if (b.id === 'vRe') sendMedia({ kind: 'video', cmd: 'restart' });
   else if (b.dataset.pad) padPlay(+b.dataset.pad);
   else if (b.dataset.pdel) { if (confirm('Убрать эту отбивку из списка?')) D.media.removeLocal(b.dataset.pdel, padKey(curAct())).then(drawAct); }
+  else if (b.id === 'pToggle') sendMedia({ kind: 'pad', cmd: 'toggle' });
+  else if (b.id === 'pRe') sendMedia({ kind: 'pad', cmd: 'restart' });
   else if (b.id === 'pStop') sendMedia({ kind: 'pad', cmd: 'stop' });
   else if (b.id === 'pFade') sendMedia({ kind: 'pad', cmd: 'fade' });
   else if (b.dataset.bgm) bPlayIdx(+b.dataset.bgm);

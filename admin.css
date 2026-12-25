@@ -101,3 +101,4 @@ kbd{font:600 11px var(--sans);padding:2px 6px;border-radius:6px;border:1px solid
 .pbtn i{position:absolute;left:0;bottom:0;height:4px;background:#3a0308;opacity:.6}
 .px{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#ddd;font-size:14px;line-height:1;cursor:pointer}
 .pads .addb{border-style:dashed}
+.pbtn.paused{border-color:#e2b85c;box-shadow:inset 0 0 0 2px #e2b85c}.pbtn.paused i{background:#e2b85c}.btn:disabled{opacity:.45;cursor:default}

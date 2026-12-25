@@ -281,8 +281,10 @@ function Screen(host, opts = {}) {
       clearInterval(pT); const tok = ++ptok; pSrc = m.src; const u = await D.media.url(m.src); if (tok !== ptok) return;
       if (!bgm.paused) bFade(800);
       pad.src = u; pad.volume = pVol; pad.currentTime = 0; pad.play().catch(() => bus.send({ t: 'mstat', err: 'Не получилось включить: нажми на экран (LED) один раз' }));
-    } else if (m.cmd === 'stop') { clearInterval(pT); pad.pause(); pSrc = null; }
-    else if (m.cmd === 'fade') { if (pad.paused) return; clearInterval(pT); const v0 = pad.volume, t0 = performance.now(); pT = setInterval(() => { const k = (performance.now() - t0) / 2000; if (k >= 1) { clearInterval(pT); pad.pause(); pad.volume = pVol; pSrc = null; } else pad.volume = v0 * (1 - k); }, 40); }
+    } else if (m.cmd === 'toggle') { clearInterval(pT); pad.volume = pVol; if (pad.paused) { if (pSrc) { if (!bgm.paused) bFade(800); pad.play().catch(() => {}); } } else pad.pause(); }
+    else if (m.cmd === 'restart') { if (!pSrc) return; clearInterval(pT); pad.volume = pVol; pad.currentTime = 0; pad.play().catch(() => {}); }
+    else if (m.cmd === 'stop') { clearInterval(pT); pad.pause(); pSrc = null; }
+    else if (m.cmd === 'fade') { if (pad.paused) return; clearInterval(pT); const v0 = pad.volume, t0 = performance.now(); pT = setInterval(() => { const k = (performance.now() - t0) / 2000; if (k >= 1) { clearInterval(pT); pad.pause(); pad.volume = pVol; } else pad.volume = v0 * (1 - k); }, 40); }
     else if (m.cmd === 'vol') { pVol = m.v; clearInterval(pT); pad.volume = m.v; }
     stat();
   }
